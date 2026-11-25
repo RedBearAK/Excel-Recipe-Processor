@@ -12,17 +12,13 @@ import pandas as pd
 from excel_recipe_processor.core.log_format import q
 
 from pathlib import Path
-from importlib.util import find_spec
 
-from excel_recipe_processor.readers.excel_reader import ExcelReader, ExcelReaderError
-
-
-# calamine is a fast Rust-based Excel READER with prebuilt PyPI wheels.
-# Optional: when the wheel is present, Excel imports use it (several times
-# faster on large files, values identical - see tests/test_calamine_reader);
-# when absent, the openpyxl path serves exactly as before. Detected once at
-# import, without importing the package itself.
-CALAMINE_AVAILABLE = find_spec('python_calamine') is not None
+# CALAMINE_AVAILABLE is defined beside the reader that uses it (moved
+# 2026-11-25) and imported here so existing imports of it from this module
+# keep working.
+from excel_recipe_processor.readers.excel_reader import (
+    ExcelReader, ExcelReaderError, CALAMINE_AVAILABLE
+)
 
 
 logger = logging.getLogger(__name__)

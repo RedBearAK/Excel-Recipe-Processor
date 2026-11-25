@@ -1,16 +1,51 @@
 """
 Excel file reader for loading data into pandas DataFrames.
 
+excel_recipe_processor/readers/excel_reader.py
+
 Handles reading Excel files with various options and error handling.
 """
 
 import logging
 from pathlib import Path
+from importlib.util import find_spec
 from excel_recipe_processor.core.log_format import q
 
 import pandas as pd
 
+
+# calamine is a fast Rust-based Excel READER with prebuilt PyPI wheels.
+# Optional: when the wheel is present, Excel imports use it (several times
+# faster on large files, values identical - see tests/test_calamine_reader);
+# when absent, the openpyxl path serves exactly as before. Detected once at
+# import, without importing the package itself. Lives here (moved from
+# core/file_reader.py, 2026-11-25) so the sheet-name listing below can make
+# the same engine choice as the data read; file_reader re-exports the name.
+CALAMINE_AVAILABLE = find_spec('python_calamine') is not None
+
+# What openpyxl says when a workbook's relationships name a shared-strings
+# part the zip does not contain. Matched as plain text, no pattern needed.
+MISSING_SHARED_STRINGS_TEXT = "no item named 'xl/sharedStrings.xml'"
+
 logger = logging.getLogger(__name__)
+
+
+def missing_shared_strings_hint(error) -> str:
+    """
+    Extra sentence for a read that failed on an absent shared-strings part.
+
+    Some exporters write every string inline and leave xl/sharedStrings.xml
+    out of the zip while still declaring it (the CMA-CGM invoice dashboard
+    began doing so between 2026-11-09 and 2026-11-25). calamine reads such
+    a file; openpyxl refuses. Returns '' for any other error.
+    """
+    if MISSING_SHARED_STRINGS_TEXT not in str(error):
+        return ''
+    return (
+        " The workbook declares a shared-strings part it does not contain, which "
+        "openpyxl cannot read: install python-calamine (ERP then reads the file "
+        "directly), or open the file in Excel and save it once."
+    )
 
 
 class ExcelReaderError(Exception):
@@ -100,7 +135,9 @@ class ExcelReader:
         except PermissionError:
             raise ExcelReaderError(f"Permission denied reading file: {file_path}")
         except Exception as e:
-            raise ExcelReaderError(f"Unexpected error reading Excel file: {e}")
+            raise ExcelReaderError(
+                f"Unexpected error reading Excel file: {e}{missing_shared_strings_hint(e)}"
+            )
     
     def get_sheet_names(self, file_path) -> list:
         """
@@ -125,8 +162,12 @@ class ExcelReader:
             raise ExcelReaderError(f"Excel file not found: {q(file_path)}")
         
         try:
-            # Use pandas ExcelFile to get sheet names
-            with pd.ExcelFile(file_path) as excel_file:
+            # Same engine choice as the data read in FileReader. Until
+            # 2026-11-25 this listing always went through openpyxl, so a
+            # file calamine reads fine could still fail here, before its
+            # data was ever touched (a workbook with no shared-strings part).
+            engine_kwargs = {'engine': 'calamine'} if CALAMINE_AVAILABLE else {}
+            with pd.ExcelFile(file_path, **engine_kwargs) as excel_file:
                 sheet_names = excel_file.sheet_names
             
             # Guard clause: ensure we got a list
@@ -139,7 +180,9 @@ class ExcelReader:
             return sheet_names
             
         except Exception as e:
-            raise ExcelReaderError(f"Error reading sheet names from {file_path}: {e}")
+            raise ExcelReaderError(
+                f"Error reading sheet names from {file_path}: {e}{missing_shared_strings_hint(e)}"
+            )
     
     def read_multiple_sheets(self, file_path, sheet_names=None) -> dict:
         """

@@ -15,7 +15,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -53,7 +53,7 @@ recipe:
     source_stage: "stg_line_items"
     # REQ - Columns that define uniqueness
     key_columns: ["Order ID"]
-    # OPT - Which duplicate survives: "first" (default) or "last"
+    # OPT - Which duplicate survives: "first" (default), "last", or "none"
     keep: "first"
     save_to_stage: "stg_orders"
 ```
@@ -131,7 +131,7 @@ recipe:
 ## Parameter notes
 
 - `key_columns` (required): Columns defining uniqueness. One row per distinct combination survives.
-- `keep` (default `first`): Which duplicate row survives: first or last, in input order
+- `keep` (default `first`): Which duplicate row survives: first or last, in input order. none drops every row of a repeated key, leaving only rows whose key appeared once - keyed on every column, that is a symmetric difference of stacked frames (conflict reporting is skipped, since no winner is picked)
 - `save_conflicts_to_stage`: Stage receiving all rows of conflicted keys, annotated with Dedupe Status (kept/discarded) and Conflicting Columns
 - `conflicts_file`: Report file with the conflicted rows, written only when conflicts exist. Variables substitute as usual.
 - `save_to_stage` (required): Stage receiving the deduplicated frame, all original columns intact

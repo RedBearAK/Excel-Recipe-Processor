@@ -185,24 +185,65 @@ column: "Product_Name"     # ❌ Wrong separator
 
 ## Empty Results
 
-### "Received empty DataFrame" Error
+### A report or the main output comes out with headers and no rows
 
-**Symptoms**: Processing stops with empty data error
+**Symptoms**: The run finishes, and a workbook has its header row and nothing under it
 
-**Cause**: Filtering removed all rows
+**Cause**: Some step produced a table with no rows - a filter that kept nothing,
+an import of a file with headers only - and every step after it passed the
+empty table along. A table with no rows is an ordinary value: no transform
+refuses one (since 2026-12-03).
 
-**Debug**: Add checkpoint before the problematic step
-```yaml
-- processor_type: "filter_data"
-  # ... your filter config
+**Debug**: Find the step where the rows ran out. The log has one info line for
+it, marked `∅`:
 
-# Add this to check what's left
-- processor_type: "debug_breakpoint"
-  message: "Check data after filtering"
-  show_sample: true
+```
+∅ 'Keep open orders': 412 row(s) in, 0 out - later steps reading this stage work on an empty table
 ```
 
-**Solution**: Adjust filter conditions or check data quality
+**Solution**: If that table must never be empty, say so on its stage. The run
+then halts at the step that produced it, with the stage and the step named:
+
+```yaml
+settings:
+  description: "Open orders report"
+  stages:
+    - stage_name: "stg_orders_open"
+      description: "Open orders; the run is pointless without any"
+      protected: false
+      must_have_rows: true
+```
+
+If the empty table is a legitimate result (a "nothing to chase today" report),
+nothing needs changing; `export_file`'s `empty_stage_policy: skip` keeps the
+file from being written at all.
+
+### "is declared must_have_rows and was produced ... with 0 rows"
+
+**Symptoms**: The run halts naming a stage and the step that wrote it
+
+**Cause**: The recipe declares that stage `must_have_rows: true`, and the step
+produced none. For an import: the file has headers and no data, or the wrong
+sheet was read. For a filter: its conditions matched nothing.
+
+**Solution**: Fix the input or the conditions; or remove `must_have_rows` if
+an empty table there is acceptable after all.
+
+### "unknown key 'empty_input_policy'"
+
+**Cause**: `filter_data` carried this key from 2026-09-19 to 2026-12-03. It is gone.
+
+**Solution**: Delete the line. `pass_through` is now what every step does;
+for `error`, declare `must_have_rows: true` on the stage the filter reads.
+
+### A step fails on a column that "does not exist" after a pivot
+
+**Cause**: `pivot_table` and `rows_to_columns` make their value columns from
+the data. With no rows there are none to make, so they return only the index /
+id columns (and warn), and a later step naming a value column cannot find it.
+
+**Solution**: Declare `must_have_rows: true` on the stage the pivot reads, so
+an empty run stops there with a plain message.
 
 ---
 
@@ -303,7 +344,8 @@ recipe:
 |----------------|--------------|-----------|
 | "not found" | Column name typo | Check exact column names |
 | "1-dimensional" | Pivot table config error | Don't use same column in index and values |
-| "empty DataFrame" | Over-filtering | Add debug checkpoint before filters |
+| "must_have_rows" | A stage that must have rows came out empty | Check the input file or the filter named in the message |
+| "unknown key 'empty_input_policy'" | Key removed 2026-12-03 | Delete the line; use `must_have_rows` on the stage to require rows |
 | "yaml" or "indent" | YAML syntax | Check indentation and colons |
 | "capabilities" | Processor doesn't exist | Check spelling, run `--list-capabilities` |
 

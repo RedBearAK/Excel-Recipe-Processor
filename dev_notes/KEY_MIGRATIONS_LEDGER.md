@@ -133,6 +133,8 @@ tests automatically; prose and recipes outside this repo need the grep.
 | Old / incorrect | New / correct |
 |---|---|
 | `save_to_stage:` inside a filter rule | `stage_name:` + `stage_column:` on `in_stage` / `not_in_stage` rules |
+| `empty_input_policy: "pass_through"` | delete the line - every transform passes an empty table through (2026-12-03) |
+| `empty_input_policy: "error"` | delete the line; `must_have_rows: true` on the declaration of the stage the filter reads |
 
 ### filter_terms_detector
 | Old / incorrect | New / correct |
@@ -281,3 +283,4 @@ tests automatically; prose and recipes outside this repo need the grep.
 - 2026-09-03 - schema declarations; `ignore_case` -> `case_sensitive`; verify_data split; `raw_stage` -> `source_stage`; positional select retired; `new_column_name` -> `output_name`; aliases removed
 - 2026-09-04 - remaining file_ops `columns` -> `column_names`; `force_column_names` removed everywhere; `predefined_groups` removed; inject_formulas `mode: dead` removed; every processor declares a schema
 - 2026-11-02 - placeholder delimiter `{...}` -> `{{...}}` everywhere (variables, typed, date/time, `col:`); single braces become ordinary text
+- 2026-12-03 - empty tables pass through every transform; `must_have_rows` on a stage declaration; filter_data `empty_input_policy` removed (and the same key on add_calculated_column / sort_data, which existed for one morning in 20261203.0)

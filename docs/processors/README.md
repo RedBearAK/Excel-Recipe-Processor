@@ -27,6 +27,7 @@ Regenerate with `python -m excel_recipe_processor --export-docs docs/processors`
 - [`filter_data`](filter_data.md)
 - [`filter_terms_detector`](filter_terms_detector.md)
 - [`group_data`](group_data.md)
+- [`infer_column_types`](infer_column_types.md)
 - [`lookup_data`](lookup_data.md)
 - [`merge_data`](merge_data.md)
 - [`pivot_table`](pivot_table.md)
@@ -47,6 +48,7 @@ Regenerate with `python -m excel_recipe_processor --export-docs docs/processors`
 
 ## file_ops
 
+- [`audit_external_ties`](audit_external_ties.md)
 - [`conditional_format`](conditional_format.md)
 - [`declare_dynamic_formulas`](declare_dynamic_formulas.md)
 - [`excel_data_validation`](excel_data_validation.md)
@@ -56,6 +58,7 @@ Regenerate with `python -m excel_recipe_processor --export-docs docs/processors`
 - [`inject_formulas`](inject_formulas.md)
 - [`manage_named_objects`](manage_named_objects.md)
 - [`seed_donor_formulas`](seed_donor_formulas.md)
+- [`sever_external_ties`](sever_external_ties.md)
 - [`strip_formula_caches`](strip_formula_caches.md)
 - [`verify_excel_storage`](verify_excel_storage.md)
 - [`verify_sheet_data`](verify_sheet_data.md)

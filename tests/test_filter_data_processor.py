@@ -469,57 +469,46 @@ def test_capabilities_include_stage_features():
         return False
 
 
-def test_empty_input_policy():
-    """An empty input passes through by default (2026-12-03) and stops the run on request."""
-    print("\nTesting empty_input_policy (pass_through / error)...")
+def test_empty_input_passes_through():
+    """An empty input passes through; the retired empty_input_policy key is refused."""
+    print("\nTesting an empty input (pass-through, retired key refused)...")
 
     empty = create_test_data().head(0)
-    base = {'processor_type': 'filter_data', 'step_description': 'Empty input policy',
+    base = {'processor_type': 'filter_data', 'step_description': 'Empty input',
             'filters': [{'column': 'Department', 'condition': 'equals', 'value': 'Grocery'}]}
 
-    defaulted = FilterDataProcessor(dict(base)).execute(empty)
-    if len(defaulted) != 0 or list(defaulted.columns) != list(empty.columns):
-        print(f"✗ the default should pass the empty frame through, got {defaulted.shape}")
-        return False
-    print("✓ default: an empty input passes through, columns intact")
-
-    try:
-        FilterDataProcessor(dict(base, empty_input_policy='error')).execute(empty)
-        print("✗ empty_input_policy 'error' should stop on an empty input")
-        return False
-    except StepProcessorError:
-        print("✓ 'error': an empty input stops the run at this step")
-
-    result = FilterDataProcessor(dict(base, empty_input_policy='pass_through')).execute(empty)
+    result = FilterDataProcessor(dict(base)).execute(empty)
     if len(result) != 0 or list(result.columns) != list(empty.columns):
-        print(f"✗ pass_through should return the empty frame with its columns, got {result.shape}")
+        print(f"✗ an empty input should pass through with its columns, got {result.shape}")
         return False
-    print("✓ 'pass_through': 0 rows out, columns intact")
+    print("✓ an empty input passes through, columns intact")
 
-    # the near miss: pass_through must not change what a NON-empty input gives
-    full = create_test_data()
-    plain = FilterDataProcessor(dict(base)).execute(full)
-    opted = FilterDataProcessor(dict(base, empty_input_policy='pass_through')).execute(full)
-    if len(plain) == 0 or not plain.equals(opted):
-        print("✗ pass_through changed the result for an input that has rows")
-        return False
-    print(f"✓ 'pass_through' with rows: filtered exactly as without it ({len(opted)} rows)")
+    # the key is gone (breaking, 2026-12-03): either value is an unknown key
+    for value in ('pass_through', 'error'):
+        try:
+            FilterDataProcessor(dict(base, empty_input_policy=value))
+            print(f"✗ empty_input_policy '{value}' should be refused as an unknown key")
+            return False
+        except StepProcessorError as e:
+            if 'empty_input_policy' not in str(e):
+                print(f"✗ the refusal should name the key, got: {e}")
+                return False
+    print("✓ empty_input_policy is refused at construction, named in the message")
 
-    # ... and a frame with no columns is still refused: there is nothing to pass on
+    # a frame with no columns is still refused: there is nothing to pass on
     try:
-        FilterDataProcessor(dict(base, empty_input_policy='pass_through')).execute(pd.DataFrame())
+        FilterDataProcessor(dict(base)).execute(pd.DataFrame())
         print("✗ a frame with no columns should still be refused")
         return False
     except StepProcessorError:
         print("✓ a frame with no columns is still an error")
 
     expression = {'processor_type': 'filter_data', 'step_description': 'Empty input, expression',
-                  'pandas_expression': '`Department`.astype("string").str.lower() == "grocery"',
-                  'empty_input_policy': 'pass_through'}
+                  'pandas_expression': '`Department`.astype("string").str.lower() == "grocery"'}
     if len(FilterDataProcessor(expression).execute(empty)) != 0:
-        print("✗ pass_through with a pandas_expression should return 0 rows")
+        print("✗ a pandas_expression over an empty input should return 0 rows")
         return False
-    print("✓ 'pass_through' with a pandas_expression: not evaluated on nothing")
+    print("✓ a pandas_expression is not evaluated on nothing")
     return True
 
 
@@ -771,14 +760,11 @@ if __name__ == '__main__':
     print("\n=== Testing Error Handling and Capabilities ===")
     success &= test_stage_filter_error_handling()
     success &= test_capabilities_include_stage_features()
-    success &= test_empty_input_policy()
+    success &= test_empty_input_passes_through()
     success &= test_backward_compatibility()
     
     print("Testing FilterDataProcessor pandas_expression feature...")
-    success = True
-    
-    # Existing tests...
-    
+
     # New pandas expression tests
     print("\n=== Testing Pandas Expression Feature ===")
     success &= test_pandas_expression_basic()

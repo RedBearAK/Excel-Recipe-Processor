@@ -18,7 +18,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `target_file`: str; REQUIRED
 - `sheet_name`: any; REQUIRED - Tab name, number, or ?sheet_NNN? token
 - `rules`: list_of_mappings; REQUIRED
@@ -44,7 +44,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
     - `italic`: bool
   - `apply_to`: str; one of entire_row
   - `column_names`: list of str - Target columns for when_* rules
-  - `range`: str - Literal target range like A2:B99
+  - `range`: str - Target range like A2:B99; columns may be named by header, {{col:Header}}2:{{col:Other}}5, so the range follows the columns when others are inserted
   - `stop_if_true`: bool; default false
   - at least one of: `when_cell`, `when_formula`, `color_scale`, `data_bar`
 

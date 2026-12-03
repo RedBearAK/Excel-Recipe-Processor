@@ -44,7 +44,7 @@ def create_lookup_data():
     })
 
 
-def test_processor_with_recipe(processor_type, recipe_config, test_name):
+def run_processor_recipe(processor_type, recipe_config, test_name):
     """Test a processor with a complete stage-based recipe."""
     print(f"\n  Testing {processor_type} - {test_name}...")
     
@@ -190,7 +190,14 @@ def get_processor_test_recipes():
         },
         
         'lookup_data': {
-            'settings': base_settings,
+            # the lookup table is a stage too, and a recipe that declares
+            # stages declares every one it uses
+            'settings': {
+                **base_settings.copy(),
+                'stages': base_settings['stages'] + [
+                    {'stage_name': 'lookup_data', 'description': 'Region lookup table', 'protected': False}
+                ]
+            },
             'recipe': [
                 {
                     'step_description': 'Import main data',
@@ -300,7 +307,7 @@ def test_all_processors():
         print(f"\n📋 Testing {processor_type}...")
         
         if processor_type in test_recipes:
-            success = test_processor_with_recipe(
+            success = run_processor_recipe(
                 processor_type, 
                 test_recipes[processor_type],
                 "full workflow test"
@@ -379,7 +386,7 @@ def test_multi_processor_workflow():
         ]
     }
     
-    return test_processor_with_recipe('multi_processor', complex_recipe, 'complex workflow')
+    return run_processor_recipe('multi_processor', complex_recipe, 'complex workflow')
 
 
 def main():
@@ -433,7 +440,8 @@ def main():
         else:
             print("❌ SYSTEM STATUS: NEEDS MAJOR FIXES")
     
-    return successful_tests > 0 and workflow_success
+    # A failed processor fails the module (2026-12-03): one success used to be enough
+    return successful_tests > 0 and failed_tests == 0 and workflow_success
 
 
 if __name__ == '__main__':

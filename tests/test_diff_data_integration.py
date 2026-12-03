@@ -212,6 +212,20 @@ settings:
     - stage_name: "diff_results"
       description: "Complete diff results with filtering"
       protected: false
+    # create_filtered_stages writes one stage per row status, named from
+    # filtered_stage_prefix; a recipe that declares stages declares these too
+    - stage_name: "customer_analysis_new_rows_subset"
+      description: "Rows only in the current data"
+      protected: false
+    - stage_name: "customer_analysis_changed_rows_subset"
+      description: "Rows whose values changed"
+      protected: false
+    - stage_name: "customer_analysis_unchanged_rows_subset"
+      description: "Rows identical in both"
+      protected: false
+    - stage_name: "customer_analysis_deleted_rows_subset"
+      description: "Rows only in the baseline"
+      protected: false
 
 recipe:
   - step_description: "Import baseline data"
@@ -249,6 +263,18 @@ recipe:
     processor_type: "export_file"
     source_stage: "customer_analysis_changed_rows_subset"
     output_file: "{changed_output}"
+
+  # every declared stage must be read by something: a stage written and
+  # never read is a validation error
+  - step_description: "Export unchanged customers only"
+    processor_type: "export_file"
+    source_stage: "customer_analysis_unchanged_rows_subset"
+    output_file: "{temp_path / 'unchanged_rows.xlsx'}"
+
+  - step_description: "Export deleted customers only"
+    processor_type: "export_file"
+    source_stage: "customer_analysis_deleted_rows_subset"
+    output_file: "{temp_path / 'deleted_rows.xlsx'}"
 """
             
             recipe_file = temp_path / 'filtered_recipe.yaml'
@@ -556,9 +582,10 @@ def main():
         print("   • Full pipeline integration with import/export workflows")
         return 0
     elif passed >= total * 0.8:
-        print("✅ INTEGRATION STATUS: GOOD - Core functionality working")
-        print(f"⚠️  {total - passed} test(s) need attention")
-        return 0
+        print("⚠️  INTEGRATION STATUS: MOSTLY WORKING - but not passing")
+        print(f"❌ {total - passed} test(s) failed")
+        # A failed test fails the module (2026-12-03): 4 of 5 used to end 0
+        return 1
     else:
         print("❌ INTEGRATION STATUS: NEEDS WORK - Multiple integration issues")
         return 1

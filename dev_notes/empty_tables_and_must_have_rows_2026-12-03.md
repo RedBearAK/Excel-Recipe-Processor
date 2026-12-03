@@ -93,10 +93,22 @@ every empty input now log at info too.
   so with no rows there are none to make. They return the index / id columns
   and no rows, and warn, because a later step that addresses a value column
   by name will not find it.
-- `filter_data` keeps `empty_input_policy` because recipes use it. Its
-  default is now `pass_through`; `error` still stops the recipe at that
-  step. The key added to `add_calculated_column` and `sort_data` that
-  morning is gone.
+- `filter_data` no longer has `empty_input_policy` (20261203.2, breaking).
+  20261203.1 kept it, defaulting to `pass_through`, because recipes used
+  it; that left one processor with a key for a question the stage
+  declaration now answers. The key is refused as unknown. A recipe that
+  said `pass_through` deletes the line; one that said `error` deletes it
+  and declares `must_have_rows: true` on the stage the filter reads. The
+  key added to `add_calculated_column` and `sort_data` that morning went
+  in 20261203.1.
+
+## One mechanism (20261203.2)
+
+After 20261203.2 there is exactly one way to say anything about empty
+tables in a recipe step or stage: `must_have_rows`. No step key exists.
+(`export_file`'s `empty_stage_policy` and `import_file`'s
+`on_missing_file` answer different questions - whether to write a file,
+and what to do when one is absent.)
 
 ## What a recipe should do
 
@@ -120,7 +132,9 @@ different question - what to do with the file - and is unchanged.
   With "declare what must have rows" there is nothing to complete.
 - **No stable-shape option for `pivot_table` / `rows_to_columns`.** A recipe
   that needs the value columns to exist on an empty run could be given a way
-  to name them; nothing needs it yet.
+  to name them; nothing needs it yet. `vms_inventory.yaml` renames a pivot
+  value column by name and so declares `must_have_rows` on the pivot's
+  input instead: an inventory with no lines halts there, plainly.
 
 ## Tests
 

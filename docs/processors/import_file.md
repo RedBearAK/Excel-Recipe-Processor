@@ -16,7 +16,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `input_file`: str; REQUIRED
@@ -24,7 +24,10 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 - `header_row`: int; default 1
 - `encoding`: str; default "utf-8"
 - `separator`: str; default ","
-- `format`: str; one of xlsx, xls, csv, tsv
+- `format`: str; one of xlsx, xls, csv, tsv, parquet
+- `parquet_types`: str; default "preserve"; one of preserve, text - Parquet only: keep the file's column types (default) or read every column as text
+- `read_as_text`: bool; default false - Every column arrives as the text it was, missing values missing. Already the default for csv / tsv (2026-09-14); this extends it to xlsx cells and means parquet_types: text for Parquet
+- `infer_numeric`: bool; default false - csv / tsv only: turn every all-numeric column into numbers on import - the behaviour before 2026-09-14. Loses leading zeros (01234 -> 1234) and types all-digit identifiers; prefer an infer_column_types step, which decides per column and says why
 - `verbatim_text_columns`: list of str - Column names
 - `on_missing_file`: str; default "error"; one of error, create_empty
 - when `on_missing_file` = `error`:

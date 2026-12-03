@@ -22,7 +22,8 @@ against its processor's declared schema before anything runs.
 | Capability | What it does |
 |---|---|
 | Validation phase | Before step 1: every step checked against its schema (unknown keys refused with a nearest-name suggestion), and the stage graph checked in order - read-before-write, double write without confirmation, declared-but-unused stages are errors. `--validate` stops here. |
-| Stages | Declared in `settings.stages` with a description and a `protected` flag. Written once (or explicitly replaced), read by any later step. |
+| Stages | Declared in `settings.stages` with a description and a `protected` flag. Written once (or explicitly replaced), read by any later step. `must_have_rows: true` on a declaration halts the run at the step that writes that stage with no rows. |
+| Empty tables | A stage with columns and no rows is an ordinary value. Every transform accepts one and returns an empty table with the columns it would have produced, so an optional branch (a report that is usually empty, a hand sheet nobody has filled in) runs to its end. The step where rows first become none logs one `∅` line at info. `pivot_table` and `rows_to_columns` name their value columns from the data, so on an empty input they return only the index / id columns and warn. |
 | Auto-free | Each stage is released as soon as its last consuming step completes, so memory follows the recipe's shape rather than growing to the end. |
 | Variables | `{{name}}` substitution from `settings.variables`, built-ins (`{{date}}`, `{{recipe_parent_dir}}`, ...), and external variables the recipe requires - supplied on the CLI with `--set NAME VALUE` or prompted for. |
 | Workbook session | File operations after an export act on the workbook held in memory and write it once at run end (single-sheet exports included, since 2026-09-14); `flush_workbooks` writes earlier - a named file when it is finished, or everything as a checkpoint. |
@@ -127,4 +128,5 @@ against its processor's declared schema before anything runs.
 - **Evaluated text names its dialect.** `pandas_formula`, `pandas_rules`, `pandas_default`, `excel_formula`.
 - **Case-insensitive by default** (`case_sensitive: false`), matching Excel.
 - **Sheets by name or position token.** `sheet_name: "Data"` or `"?sheet_001?"`; the token uses characters Excel forbids in tab names, so it cannot collide.
-- **Fail loud.** Unknown keys, unused stages, empty results where data was expected, and rule violations set to `halt` all stop the run with a located message.
+- **Fail loud.** Unknown keys, unused stages, a stage declared `must_have_rows` that comes out empty, and rule violations set to `halt` all stop the run with a located message.
+- **Empty is a value, not a failure.** No transform refuses a table for having no rows; where an empty table IS a failure, the recipe says so on the stage (`must_have_rows: true`). `export_file`'s `empty_stage_policy` is a separate question - whether to write the file.

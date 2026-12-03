@@ -265,7 +265,10 @@ def test_variable_substitution():
             input_file = temp_path / 'input.xlsx'
             create_test_data().to_excel(input_file, index=False)
             
-            # Build YAML with f-string for paths, single braces for recipe variables
+            # Build YAML with an f-string for paths. A recipe placeholder is the
+            # string literal '{{name}}' inside an f-string expression: braces in
+            # an EXPRESSION are not doubled (four of them left the output named
+            # '{{filtered}}_results.xlsx' and this test failing, 2026-11-02 on)
             recipe_content = f"""
 settings:
   description: "Variable substitution test"
@@ -293,12 +296,12 @@ recipe:
     filters:
       - column: "Status"
         condition: "equals"
-        value: "{'{{{{status_filter}}}}'}"
+        value: "{'{{status_filter}}'}"
         
   - step_description: "Export with variable filename"
     processor_type: "export_file"
     source_stage: "processed_data"
-    output_file: "{temp_path}/{'{{{{output_prefix}}}}'}_results.xlsx"
+    output_file: "{temp_path}/{'{{output_prefix}}'}_results.xlsx"
 """
             
             recipe_file = temp_path / 'recipe.yaml'
@@ -574,9 +577,14 @@ def run_integration_tests():
     else:
         print("❌ INTEGRATION STATUS: POOR - Major integration problems")
     
-    return passed >= total * 0.8
+    # A failed test fails the module (2026-12-03): 5 of 6 used to count as PASS
+    return passed == total
 
 
 if __name__ == '__main__':
     success = run_integration_tests()
     print(f"\nResult: {'PASS' if success else 'FAIL'}")
+    sys.exit(0 if success else 1)
+
+
+# End of file #

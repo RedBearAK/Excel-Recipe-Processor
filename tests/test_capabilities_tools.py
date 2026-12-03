@@ -3,6 +3,7 @@ Test script for the capabilities and validation tools.
 Creates sample recipes and demonstrates the tools.
 """
 
+import sys
 import yaml
 
 from pathlib import Path
@@ -11,12 +12,36 @@ from pathlib import Path
 def create_sample_recipes():
     """Create sample recipe files for testing."""
     
-    # Sample 1: Valid van report style recipe
+    # Sample 1: Valid van report style recipe. Kept in today's vocabulary:
+    # a settings description, declared stages, and a stage in and out on
+    # every step (it sat here in the pre-stage form, reported INVALID by
+    # the validator under a file name that says valid, until 2026-12-03).
+    stage_names = ['stg_demo_vans', 'stg_demo_products', 'stg_demo_canned', 'stg_demo_cans_named',
+                   'stg_demo_with_details', 'stg_demo_regions', 'stg_demo_region_carrier_counts']
     valid_recipe = {
+        'settings': {
+            'description': 'Van report demo recipe',
+            'stages': [{'stage_name': name, 'description': f'Demo stage {name}', 'protected': False}
+                       for name in stage_names]
+        },
         'recipe': [
+            {
+                'step_description': 'Import the van download',
+                'processor_type': 'import_file',
+                'input_file': 'vans.xlsx',
+                'save_to_stage': 'stg_demo_vans'
+            },
+            {
+                'step_description': 'Import the product list',
+                'processor_type': 'import_file',
+                'input_file': 'products.xlsx',
+                'save_to_stage': 'stg_demo_products'
+            },
             {
                 'step_description': 'Filter for canned products',
                 'processor_type': 'filter_data',
+                'source_stage': 'stg_demo_vans',
+                'save_to_stage': 'stg_demo_canned',
                 'filters': [
                     {
                         'column': 'Product_Name',
@@ -28,9 +53,11 @@ def create_sample_recipes():
             {
                 'step_description': 'Replace FLESH with CANS',
                 'processor_type': 'clean_data',
+                'source_stage': 'stg_demo_canned',
+                'save_to_stage': 'stg_demo_cans_named',
                 'rules': [
                     {
-                        'column': 'Component',
+                        'columns': ['Component'],
                         'action': 'replace',
                         'old_value': 'FLESH',
                         'new_value': 'CANS'
@@ -40,14 +67,18 @@ def create_sample_recipes():
             {
                 'step_description': 'Lookup product details',
                 'processor_type': 'lookup_data',
-                'lookup_source': 'products.xlsx',
-                'lookup_key': 'Product_Code',
-                'source_key': 'Product_Code',
+                'source_stage': 'stg_demo_cans_named',
+                'save_to_stage': 'stg_demo_with_details',
+                'lookup_stage': 'stg_demo_products',
+                'match_col_in_main_data': 'Product_Code',
+                'match_col_in_lookup_data': 'Product_Code',
                 'lookup_columns': ['Category', 'Price']
             },
             {
                 'step_description': 'Group by region',
                 'processor_type': 'group_data',
+                'source_stage': 'stg_demo_with_details',
+                'save_to_stage': 'stg_demo_regions',
                 'source_column': 'Product_Origin',
                 'target_column': 'Region',
                 'groups': {
@@ -60,14 +91,20 @@ def create_sample_recipes():
             {
                 'step_description': 'Create pivot table',
                 'processor_type': 'pivot_table',
-                'index': ['Region', 'Carrier'],
+                'source_stage': 'stg_demo_regions',
+                'save_to_stage': 'stg_demo_region_carrier_counts',
+                'index': ['Region'],
+                'columns': ['Carrier'],
                 'values': ['Van_Number'],
                 'aggfunc': 'count'
+            },
+            {
+                'step_description': 'Export the van report',
+                'processor_type': 'export_file',
+                'source_stage': 'stg_demo_region_carrier_counts',
+                'output_file': 'van_report.xlsx'
             }
-        ],
-        'settings': {
-            'output_filename': 'van_report.xlsx'
-        }
+        ]
     }
     
     # Sample 2: Recipe with missing processor
@@ -126,7 +163,9 @@ def create_sample_recipes():
 
 
 def demo_capabilities_tools():
-    """Demonstrate the capabilities and validation tools."""
+    """Demonstrate the capabilities and validation tools; True when the samples validate as named."""
+
+    samples_as_expected = True
     
     print("🔧 Capabilities & Validation Tools Demo")
     print("=" * 50)
@@ -142,7 +181,6 @@ def demo_capabilities_tools():
     
     try:
         # Import the comprehensive viewer we created
-        import sys
         sys.path.append('.')  # Make sure we can import our tools
         
         from test_comprehensive_capabilities import print_system_overview
@@ -172,6 +210,14 @@ def demo_capabilities_tools():
             
             result = validator.validate_recipe_file(str(recipe_file))
             validator.print_validation_report(result)
+
+            # The samples are named for what the validator should say of them
+            should_be_clean = recipe_file.name.startswith('valid_')
+            is_clean = not result['issues']
+            if should_be_clean != is_clean:
+                expected = 'no issues' if should_be_clean else 'issues'
+                print(f"✗ {recipe_file.name}: expected {expected}, got {len(result['issues'])} issue(s)")
+                samples_as_expected = False
             
     except ImportError:
         print("⚠️  Recipe validator not found")
@@ -231,8 +277,15 @@ def demo_capabilities_tools():
             file_path.unlink()
             print(f"   Removed: {file_path.name}")
     
-    print(f"\n🎉 Demo complete! Your system has comprehensive self-documentation capabilities.")
+    if samples_as_expected:
+        print(f"\n🎉 Demo complete! Your system has comprehensive self-documentation capabilities.")
+    else:
+        print(f"\n❌ A sample recipe did not validate the way its name says")
+    return samples_as_expected
 
 
 if __name__ == '__main__':
-    demo_capabilities_tools()
+    sys.exit(0 if demo_capabilities_tools() else 1)
+
+
+# End of file #

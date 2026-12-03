@@ -14,8 +14,9 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `target_file`: str; REQUIRED
+- `missing_file_policy`: str; default "error"; one of error, skip - What to do when target_file does not exist (on disk or in the session): 'error' (default) halts, as a missing workbook is a defect; 'skip' logs and does nothing - the format_excel mirror of export_file's empty_stage_policy: skip, for a presence-is-the-signal report that is absent on a clean run. Only absence is tolerated: every other failure still halts, unlike a blanket on_error: continue
 - `formatting`: list_of_mappings; REQUIRED
   - `sheet_names`: list of str; REQUIRED - Tab names or ?sheet_NNN? tokens
   - `apply_templates`: list of str
@@ -65,7 +66,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
     - `whole_column`: bool; default false - Column-dimension style, for cells Excel creates at calculation time
     - at least one of: `column_names`, `column_refs`
   - `cell_formats`: list_of_mappings
-    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]
+    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]; columns may be named by header, "{{col:Header}}2:{{col:Other}}5", so the rule follows the columns when others are inserted
     - `number_format`: str
     - `alignment_horizontal`: str; one of left, center, right, justify, distributed
     - `alignment_vertical`: str; one of top, center, bottom, justify, distributed
@@ -150,7 +151,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
     - `whole_column`: bool; default false - Column-dimension style, for cells Excel creates at calculation time
     - at least one of: `column_names`, `column_refs`
   - `cell_formats`: list_of_mappings
-    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]
+    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]; columns may be named by header, "{{col:Header}}2:{{col:Other}}5", so the rule follows the columns when others are inserted
     - `number_format`: str
     - `alignment_horizontal`: str; one of left, center, right, justify, distributed
     - `alignment_vertical`: str; one of top, center, bottom, justify, distributed
@@ -243,7 +244,7 @@ recipe:
     output_file: "reports/q3_executive_report.xlsx"
     sheet_name: "Sales Performance"
 
-  - # NEW: Template-based formatting step
+  - # Template-based formatting step
     step_description: "Apply consistent formatting using templates"
     processor_type: "format_excel"
     target_file: "reports/q3_executive_report.xlsx"
@@ -530,13 +531,10 @@ recipe:
         apply_templates: ["valid_template"]
 
       - sheet_names: ["?sheet_002?"]
-        # Reference to non-existent template (will be warned and skipped)
+        # Reference to a template this step does not declare: refused
+        # by --validate and at construction (2026-11-02), naming the
+        # sheet, the bad name and the declared names
         apply_templates: ["valid_template", "missing_template"]
-        header_bold: true  # This will still be applied
-
-      - sheet_names: ["?sheet_003?"]
-        # Mix of valid and invalid templates
-        apply_templates: ["valid_template", "invalid_template"]
 ```
 
 ### column formats

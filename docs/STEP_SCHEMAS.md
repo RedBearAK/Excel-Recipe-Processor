@@ -33,14 +33,15 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `new_column`: str; REQUIRED - The calculated column
 - `spill_columns`: list of str - Further columns the same calculation fills, in order
-- `calculation_type`: str; default "expression"; one of expression, first_match, concat, conditional, math, date, text, constant, row_number
+- `calculation_type`: str; default "expression"; one of expression, first_match, concat, conditional, math, date, next_workday, text, constant, row_number
 - `overwrite`: bool; default false
+- `skip_if_present`: bool; default false - When new_column already exists, leave it as it is and do nothing: the step only CREATES the column when it is absent. For a column a source system added mid-season, so older exports get a blank one and newer exports keep their real one. Cannot be combined with overwrite
 - when `calculation_type` = `expression`:
   - `calculation`: mapping; REQUIRED
     - `pandas_formula`: str - pandas text with {{col:Name}} references
@@ -74,6 +75,12 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
     - `operation`: str; REQUIRED; one of days_between
     - `start_date_column`: str; REQUIRED
     - `end_date_column`: str; REQUIRED
+- when `calculation_type` = `next_workday`:
+  - `calculation`: mapping; REQUIRED
+    - `date_column`: str; REQUIRED - Dates to move onto a working day; blank stays blank
+    - `holidays_stage`: stage_in - Stage holding the holiday dates (with holidays_column)
+    - `holidays_column`: str - Column of holidays_stage holding one date per row
+    - `weekmask`: str; default "1111100" - Seven 0/1 flags Monday to Sunday; 1 = working day
 - when `calculation_type` = `text`:
   - `calculation`: mapping; REQUIRED
     - `operation`: str; REQUIRED; one of length, upper, lower, extract_numbers, substring
@@ -91,7 +98,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -106,7 +113,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -135,11 +142,21 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 - at least one of: `aggregations`, `aggregation_source`
 - at least one of: `group_by`, `aggregation_source`
 
+### `audit_external_ties`  - family `file_ops`
+
+- `step_description`: str - Human-readable step name; apostrophe-free by house style
+- `processor_type`: str; REQUIRED - Registered processor name
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
+- `files`: list of str; REQUIRED - xlsx paths to audit; never modified
+- `report_file`: str - Optional path for the full inventory as JSON
+- `fail_on_ties`: bool; default false - Halt the recipe when any file has a tie
+- `name_cap`: int; default 10 - Max named items per class in the log
+
 ### `clean_data`  - family `transform`
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -168,7 +185,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -182,12 +199,13 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `combine_type`: str; REQUIRED; one of vertical_stack, horizontal_concat
 - `column_handling`: str; one of require_matching_columns, allow_mismatched_columns
+- `retain_source_column_names`: bool - Insert the source_stage column names as its first data row; defaults like the per-source setting (true under allow_mismatched_columns, false under require_matching_columns)
 - `data_sources`: list_of_mappings; REQUIRED
   - `insert_from_stage`: stage_in
   - `insert_blank_rows`: int
@@ -199,7 +217,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `target_file`: str; REQUIRED
 - `sheet_name`: any; REQUIRED - Tab name, number, or ?sheet_NNN? token
 - `rules`: list_of_mappings; REQUIRED
@@ -225,7 +243,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
     - `italic`: bool
   - `apply_to`: str; one of entire_row
   - `column_names`: list of str - Target columns for when_* rules
-  - `range`: str - Literal target range like A2:B99
+  - `range`: str - Target range like A2:B99; columns may be named by header, {{col:Header}}2:{{col:Other}}5, so the range follows the columns when others are inserted
   - `stop_if_true`: bool; default false
   - at least one of: `when_cell`, `when_formula`, `color_scale`, `data_bar`
 
@@ -233,7 +251,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -244,7 +262,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `data`: mapping; REQUIRED
@@ -263,7 +281,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `message`: str
 - `output_path`: str
@@ -276,7 +294,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `input_file`: str; REQUIRED
 - `output_file`: str
 - `extra_functions`: list of str
@@ -285,7 +303,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -298,7 +316,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -314,11 +332,11 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `target_file`: str; REQUIRED
 - `validations`: list_of_mappings; REQUIRED
   - `sheet_name`: any; REQUIRED - Tab name, number, or ?sheet_NNN? token
-  - `apply_to_ranges`: list of str; REQUIRED - A1 ranges the validation covers
+  - `apply_to_ranges`: list of str; REQUIRED - A1 ranges the validation covers; columns may be named by header, "{{col:Header}}2:{{col:Header}}5", so the validation follows its column when others are inserted
   - `validation_type`: str; REQUIRED; one of list, whole_number, decimal, date, time, text_length, custom
   - `values_list`: list of any - list: literal choices
   - `list_from_named_range`: str - list: a defined name
@@ -343,25 +361,32 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
-- `output_file`: str; REQUIRED
+- `output_file`: str; REQUIRED - Output path; a template with variable substitution. Put a run stamp in the name - {{hour}}{{minute}}{{second}} at least, {{timestamp}} when the name carries no date - so each run writes a NEW file: Excel holds an open workbook, and a same-named rewrite is not what the open window shows
 - `sheet_name`: str; default "Data"
 - `sheets_to_create`: list_of_mappings
   - `sheet_name`: str; REQUIRED
   - `data_source`: stage_in; REQUIRED
 - `template_file`: str
-- `format`: str; one of xlsx, csv, tsv
+- `format`: str; one of xlsx, csv, tsv, parquet
+- `parquet_types`: str; default "preserve"; one of preserve, text - Parquet only: write the stage's column types (default) or cast every column to text first
+- `fit_columns`: bool; default false - xlsx: set column widths from the data as it is written - exact, every row measured, vectorized - so a format_excel auto_fit afterwards has nothing to walk (290 s on 728,631 rows)
+- `fit_min_width`: number; default 8 - fit_columns lower bound (format_excel: min_column_width)
+- `fit_max_width`: number; default 100 - fit_columns upper bound (format_excel: max_column_width)
+- `fit_for_auto_filter`: bool; default false - fit_columns: add the 3 extra a format_excel auto_filter would add for the dropdown arrows
+- `fit_header_bold`: bool; default true - fit_columns: measure the header at x1.2 as a bold header renders (what format_excel does)
 - `encoding`: str; default "utf-8"
 - `separator`: str; default ","
 - `create_backup`: bool; default true
 - `delete_backups_beyond`: int
+- `empty_stage_policy`: str; default "write"; one of write, skip, error - What to do when source_stage has no rows: 'write' the file anyway (default, headers only); 'skip' - write nothing, so the file's PRESENCE is the signal (an exceptions report that exists only when there are exceptions); 'error' - stop the recipe, for an export that must never be empty
 
 ### `export_filter_step`  - family `export`
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `output_file`: str; REQUIRED
 - `output_format`: str; default "yaml"; one of yaml, json
@@ -378,7 +403,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -399,7 +424,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -421,7 +446,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -440,14 +465,16 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
+- `target_files`: list of str - Workbooks to write and close now; the rest of the session is untouched. Absent: flush every dirty workbook.
 
 ### `format_excel`  - family `file_ops`
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `target_file`: str; REQUIRED
+- `missing_file_policy`: str; default "error"; one of error, skip - What to do when target_file does not exist (on disk or in the session): 'error' (default) halts, as a missing workbook is a defect; 'skip' logs and does nothing - the format_excel mirror of export_file's empty_stage_policy: skip, for a presence-is-the-signal report that is absent on a clean run. Only absence is tolerated: every other failure still halts, unlike a blanket on_error: continue
 - `formatting`: list_of_mappings; REQUIRED
   - `sheet_names`: list of str; REQUIRED - Tab names or ?sheet_NNN? tokens
   - `apply_templates`: list of str
@@ -497,7 +524,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
     - `whole_column`: bool; default false - Column-dimension style, for cells Excel creates at calculation time
     - at least one of: `column_names`, `column_refs`
   - `cell_formats`: list_of_mappings
-    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]
+    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]; columns may be named by header, "{{col:Header}}2:{{col:Other}}5", so the rule follows the columns when others are inserted
     - `number_format`: str
     - `alignment_horizontal`: str; one of left, center, right, justify, distributed
     - `alignment_vertical`: str; one of top, center, bottom, justify, distributed
@@ -582,7 +609,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
     - `whole_column`: bool; default false - Column-dimension style, for cells Excel creates at calculation time
     - at least one of: `column_names`, `column_refs`
   - `cell_formats`: list_of_mappings
-    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]
+    - `cells`: list of str; REQUIRED - A1-style cells or ranges, e.g. ["B2"] or ["A4:D4"]; columns may be named by header, "{{col:Header}}2:{{col:Other}}5", so the rule follows the columns when others are inserted
     - `number_format`: str
     - `alignment_horizontal`: str; one of left, center, right, justify, distributed
     - `alignment_vertical`: str; one of top, center, bottom, justify, distributed
@@ -637,7 +664,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `stages`: stage_release; REQUIRED - Stages to release from memory
 - `on_missing`: str; default "error"; one of error, warn, skip
 
@@ -645,7 +672,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_file`: str; REQUIRED
 - `source_sheet`: any
 - `template_file`: str; REQUIRED
@@ -661,7 +688,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -677,7 +704,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
   - `sheet`: any
   - `encoding`: str
   - `separator`: str
-  - `format_type`: str; one of xlsx, csv, tsv
+  - `format_type`: str; one of xlsx, csv, tsv, parquet
   - `format`: str; default "wide"; one of wide, long - Shape of the definitions table
   - `group_column`: str
   - `group_name_column`: str
@@ -694,7 +721,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `input_file`: str; REQUIRED
@@ -702,18 +729,36 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 - `header_row`: int; default 1
 - `encoding`: str; default "utf-8"
 - `separator`: str; default ","
-- `format`: str; one of xlsx, xls, csv, tsv
+- `format`: str; one of xlsx, xls, csv, tsv, parquet
+- `parquet_types`: str; default "preserve"; one of preserve, text - Parquet only: keep the file's column types (default) or read every column as text
+- `read_as_text`: bool; default false - Every column arrives as the text it was, missing values missing. Already the default for csv / tsv (2026-09-14); this extends it to xlsx cells and means parquet_types: text for Parquet
+- `infer_numeric`: bool; default false - csv / tsv only: turn every all-numeric column into numbers on import - the behaviour before 2026-09-14. Loses leading zeros (01234 -> 1234) and types all-digit identifiers; prefer an infer_column_types step, which decides per column and says why
 - `verbatim_text_columns`: list of str - Column names
 - `on_missing_file`: str; default "error"; one of error, create_empty
 - when `on_missing_file` = `error`:
 - when `on_missing_file` = `create_empty`:
   - `create_empty_columns`: list of str; REQUIRED - Column names
 
+### `infer_column_types`  - family `transform`
+
+- `step_description`: str - Human-readable step name; apostrophe-free by house style
+- `processor_type`: str; REQUIRED - Registered processor name
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
+- `source_stage`: stage_in; REQUIRED - Stage to read
+- `save_to_stage`: stage_out; REQUIRED - Stage to write
+- `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
+- `integer_columns`: list of str - Columns allowed to become integers when every value parses (identifiers are NOT listed)
+- `text_columns`: list of str - Columns never coerced, whatever their content
+- `date_formats`: list of str - strptime formats tried in order; the first that parses every value wins. Default covers ISO and US m/d/y with optional times
+- `decimals`: bool; default true - Turn all-numeric columns with a decimal point into floats
+- `dates`: bool; default true - Turn columns that parse in one date format into datetimes
+- `strict`: bool; default false - A named integer column that would not parse is an error, not a warning
+
 ### `inject_formulas`  - family `file_ops`
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `mode`: str; default "live"; one of live, text, awaken - live: formulas calculate; text: same cells, inert formula text; awaken: make existing formula text live
 - `target_file`: str; REQUIRED
 - `sheets_to_receive_formulas`: list_of_mappings
@@ -739,7 +784,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -760,7 +805,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `operation`: str; REQUIRED; one of export_all, export_filtered, import_all, import_filtered, list_objects, validate_yaml, copy_direct, create_from_columns
 - `name_validation`: str; default "excel"; one of none, excel, house
 - when `operation` = `export_all`:
@@ -820,7 +865,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -845,7 +890,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -863,7 +908,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `files`: list of str; REQUIRED
@@ -874,7 +919,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `workbooks`: list of str; REQUIRED
@@ -883,7 +928,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `sheets`: list_of_mappings; REQUIRED
@@ -901,7 +946,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `workbooks`: list of str; REQUIRED
@@ -910,7 +955,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -928,7 +973,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -941,7 +986,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_file`: str; REQUIRED
 - `source_sheet`: any; REQUIRED
 - `target_file`: str; REQUIRED
@@ -960,7 +1005,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -972,11 +1017,31 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 - `allow_duplicates`: bool; default true
 - at least one of: `columns_to_keep`, `columns_to_drop`
 
+### `sever_external_ties`  - family `file_ops`
+
+- `step_description`: str - Human-readable step name; apostrophe-free by house style
+- `processor_type`: str; REQUIRED - Registered processor name
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
+- `files`: list of str; REQUIRED - xlsx paths to sever; never modified
+- `output_dir`: str - Directory for the new files; default beside each source
+- `output_suffix`: str; default "_severed" - Appended to the stem before the timestamp
+- `timestamp_format`: str; default "%y%m%d_%H%M%S" - strftime format for the output timestamp
+- `retarget_if_possible`: bool; default true - Rewrite [N]Sheet! to a local Sheet! when that sheet exists here
+- `unresolved_formula_policy`: str; default "freeze"; one of freeze, refuse - Formula cells that do not retarget: freeze to the cached value, or refuse
+- `unresolved_defined_name_policy`: str; default "drop"; one of drop, refuse - Defined names that do not retarget: drop the name, or refuse
+- `unresolved_conditional_formatting_policy`: str; default "drop"; one of drop, refuse - CF rules that do not retarget: drop the rule, or refuse
+- `unresolved_data_validation_policy`: str; default "drop"; one of drop, refuse - DV rules that do not retarget: drop the rule, or refuse
+- `write_mode`: str; default "new_file"; one of new_file, in_place - new_file (default): timestamped copy beside the source; in_place: temp + verify + .severbak backup + atomic replace
+- `verify_with_openpyxl`: bool; default false - Also load the result with openpyxl before accepting it (slow on large files)
+- `fail_on_limbo`: bool; default false - Halt when file hyperlinks, connections, query tables or OLE objects remain
+- `report_file`: str - Optional path for the JSON report of fixes, refusals and limbo
+- `name_cap`: int; default 10 - Max named items per class in the log
+
 ### `slice_data`  - family `transform`
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -996,7 +1061,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -1010,7 +1075,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -1031,7 +1096,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `files`: list of str; REQUIRED
 - `create_backup`: bool; default true
 - `scope`: list_of_mappings - Sheets (and at most one of cells/columns/rows) to strip; absent = whole workbook
@@ -1044,19 +1109,20 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `expected_columns`: list of str - Column names
 - `expected_from_stage`: stage_in - Take the expected list from another stage
 - `on_unexpected`: str; default "warn"; one of error, warn, skip
 - `on_missing_expected`: str; default "error"; one of error, warn, skip
+- `optional_columns`: list of str - Columns that may be present or absent: neither NEW when present nor MISSING when absent (a column the source system added that older exports lack); names only, order ignored
 - at least one of: `expected_columns`, `expected_from_stage`
 
 ### `verify_excel_storage`  - family `file_ops`
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `files`: list of str; REQUIRED
 - `on_violation`: str; default "halt"; one of halt, warn
 
@@ -1064,7 +1130,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `target_file`: str; REQUIRED
 - `sheet_name`: any; REQUIRED - Tab name, number, or ?sheet_NNN? token
 - `rules`: list_of_mappings; REQUIRED
@@ -1085,7 +1151,7 @@ Convention: An evaluated string never sits under a bare key: pandas_formula, pan
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `rules`: list_of_mappings; REQUIRED
   - `column`: str; REQUIRED

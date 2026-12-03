@@ -4,6 +4,7 @@ Test the SelectColumnsProcessor functionality.
 tests/test_select_columns_processor.py
 """
 
+import sys
 import pandas as pd
 
 from excel_recipe_processor.core.base_processor import StepProcessorError
@@ -383,53 +384,35 @@ def test_numeric_positions_are_refused():
         print("✗ Integer position accepted")
         return False
     except StepProcessorError as error:
-        if 'NAME strings' in str(error):
-            print("✓ Integer position refused with guidance")
+        # refused by the declared schema since 2026-09-03, which names the
+        # offending item (2026-12-03: it used to say only "got list")
+        if 'columns_to_keep' in str(error) and 'item 2 is int: 1' in str(error):
+            print(f"✓ Integer position refused, offender named: {error}")
             return True
         print(f"✗ Unhelpful error: {error}")
         return False
 
 def test_numeric_reference_validation():
-    """Test validation of numeric column references."""
-    
+    """
+    Positions are not column references (2026-09-03): the 0-based and the
+    out-of-range cases this test once told apart are both refused at
+    construction, each naming the first integer it met.
+    """
+
     print("\nTesting numeric reference validation...")
-    
-    test_df = create_test_data()
-    
-    # Test 0-based reference (should fail)
-    try:
-        bad_config = {
-            'processor_type': 'select_columns',
-            'columns_to_keep': [0, 1, 2]  # 0 is invalid (should be 1-based)
-        }
-        processor = SelectColumnsProcessor(bad_config)
-        processor.execute(test_df)
-        print("✗ Should have failed with 0-based reference")
-        return False
-    except StepProcessorError as e:
-        if "1-based" in str(e):
-            print(f"✓ Correctly rejected 0-based reference: {e}")
-        else:
-            print(f"✗ Wrong error message: {e}")
+
+    cases = [([0, 1, 2], 'item 1 is int: 0'), (['Customer_ID', 99], 'item 2 is int: 99')]
+    for columns, expected in cases:
+        try:
+            SelectColumnsProcessor({'processor_type': 'select_columns', 'columns_to_keep': columns})
+            print(f"✗ {columns} should have been refused")
             return False
-    
-    # Test out-of-range reference
-    try:
-        bad_config = {
-            'processor_type': 'select_columns',
-            'columns_to_keep': [1, 99]  # 99 exceeds available columns
-        }
-        processor = SelectColumnsProcessor(bad_config)
-        processor.execute(test_df)
-        print("✗ Should have failed with out-of-range reference")
-        return False
-    except StepProcessorError as e:
-        if "exceeds available columns" in str(e):
-            print(f"✓ Correctly rejected out-of-range reference: {e}")
-        else:
-            print(f"✗ Wrong error message: {e}")
-            return False
-    
+        except StepProcessorError as e:
+            if expected not in str(e):
+                print(f"✗ Wrong error message for {columns}: {e}")
+                return False
+            print(f"✓ {columns} refused: {expected}")
+
     return True
 
 
@@ -623,6 +606,9 @@ if __name__ == '__main__':
         print("\n❌ Some SelectColumnsProcessor tests failed!")
     
     print("\nTo run with pytest: pytest test_select_columns_processor.py -v")
+
+    # A failed test must fail the module (2026-12-03): it ended 0 either way
+    sys.exit(0 if success else 1)
 
 
 # End of file #

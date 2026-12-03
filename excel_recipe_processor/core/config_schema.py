@@ -232,6 +232,25 @@ def _kind_matches(value, kind: str, item_kind: str = 'str') -> bool:
     return False
 
 
+def _describe_wrong_value(value, key: Key) -> str:
+    """
+    What was given, for a type error. A list of the wrong items names the
+    first offender ("got list" for a list key told the author nothing), so
+    an integer among column names is found without counting brackets.
+    """
+    if key.kind in ('list', 'stage_release', 'list_of_mappings') and isinstance(value, list):
+        if key.kind == 'list_of_mappings':
+            item_kind = 'mapping'
+        elif key.kind == 'stage_release':
+            item_kind = 'str'
+        else:
+            item_kind = key.item_kind
+        for position, item in enumerate(value, start=1):
+            if not _kind_matches(item, item_kind):
+                return f"item {position} is {type(item).__name__}: {item!r}"
+    return type(value).__name__
+
+
 def _describe_kind(key: Key) -> str:
     if key.kind == 'list':
         return f"list of {key.item_kind}"
@@ -308,7 +327,7 @@ def validate_config(config: dict, schema: Schema, path: str = '', allow_unresolv
                 and key.kind not in ('str', 'stage_in', 'stage_out', 'stage_release', 'any')):
             continue
         if not _kind_matches(value, key.kind, key.item_kind):
-            errors.append(f"{child}: expected {_describe_kind(key)}, got {type(value).__name__}")
+            errors.append(f"{child}: expected {_describe_kind(key)}, got {_describe_wrong_value(value, key)}")
             continue
         if key.choices is not None and value not in key.choices:
             errors.append(f"{child}: {value!r} is not one of {key.choices}")

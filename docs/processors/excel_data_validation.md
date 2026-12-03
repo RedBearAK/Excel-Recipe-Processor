@@ -9,7 +9,7 @@ Native Excel data-validation rules: dropdowns, bounds, formula gates, prompts
 - **list sources**: exactly one of values_list (inline), list_from_named_range (pairs with lookup tabs and manage_named_objects), or list_from_spill_ref ("$Z$2#" anchors)
 - **bounds vocabulary**: operator + minimum/maximum for between/not_between; operator + compare_to for the six comparisons; bounds accept numbers, "=formulas", ISO dates, and clock times (auto-converted to DATE()/TIME())
 - **targeting**: apply_to_ranges is ALWAYS a list of A1 cells/ranges; one rule may cover several areas (multi-area sqref)
-- **behaviors**: allow_blank (default true), show_dropdown (list only, default true), input_prompt {title, message}, error_alert {{style: stop/warning/information, title, message}}
+- **behaviors**: allow_blank (default true), show_dropdown (list only, default true), input_prompt {title, message}, error_alert {style: stop/warning/information, title, message}
 - **enforcement scope**: fires on MANUAL entry only - paste, fill-down and formulas bypass Excel data validation; use verify_data for pipeline integrity
 - **session**: file operation on the workbook session, like conditional_format - run after export, before flush
 
@@ -19,11 +19,11 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `target_file`: str; REQUIRED
 - `validations`: list_of_mappings; REQUIRED
   - `sheet_name`: any; REQUIRED - Tab name, number, or ?sheet_NNN? token
-  - `apply_to_ranges`: list of str; REQUIRED - A1 ranges the validation covers
+  - `apply_to_ranges`: list of str; REQUIRED - A1 ranges the validation covers; columns may be named by header, "{{col:Header}}2:{{col:Header}}5", so the validation follows its column when others are inserted
   - `validation_type`: str; REQUIRED; one of list, whole_number, decimal, date, time, text_length, custom
   - `values_list`: list of any - list: literal choices
   - `list_from_named_range`: str - list: a defined name

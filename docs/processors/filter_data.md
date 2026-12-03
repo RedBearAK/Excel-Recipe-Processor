@@ -26,7 +26,6 @@ Generated from the declared schema; keys not listed are refused at recipe load.
   - `stage_key_column`: str
   - `stage_value_column`: str
 - `pandas_expression`: str - pandas query text; alternative to filters
-- `empty_input_policy`: str; default "pass_through"; one of error, pass_through - An input stage with no rows: 'pass_through' (default since 2026-12-03, as in every transform) hands the empty frame on, columns intact; 'error' stops the recipe at this step. Kept for recipes that already say it - the general way to require rows is must_have_rows: true on the stage declaration
 - at least one of: `filters`, `pandas_expression`
 
 ## Examples
@@ -531,21 +530,38 @@ recipe:
     save_to_stage: "stg_complex_filtered"
 ```
 
-### empty input policy
+### empty input
 
-Require rows at one filter; everywhere else an empty input passes through
+A filter over a table with no rows hands on an empty table; require rows on the stage
 
 ```yaml
-# Since 2026-12-03 every transform accepts a table with no rows and
-# hands on an empty one, columns intact: a hand sheet that has not been
+# Every transform accepts a table with no rows and hands on an empty
+# one, columns intact (2026-12-03): a hand sheet that has not been
 # created on this machine (import_file on_missing_file: create_empty)
 # simply has nothing to filter, and the joins after it still work. No
-# key is needed for that.
+# key is needed for that, and filter_data has none - the
+# empty_input_policy key it carried from 2026-09-19 is gone and is
+# refused as an unknown key.
 #
-# To REQUIRE rows, say so where it matters. The general way is on the
-# stage - settings.stages: must_have_rows: true - which refuses an
-# empty table at the step that produced it. empty_input_policy: "error"
-# is this processor's own, older way to refuse one at this step.
+# To REQUIRE rows, say so on the stage: must_have_rows: true refuses an
+# empty table at the step that produced it, whichever step that is.
+
+settings:
+  description: "Confirmed corrections may be none; open orders must exist"
+  stages:
+    - stage_name: "stg_orders_imported"
+      description: "Orders as imported"
+      protected: false
+    - stage_name: "stg_lookup_corrections_raw"
+      description: "Corrections sheet as imported, or empty when absent"
+      protected: false
+    - stage_name: "stg_lookup_corrections_confirmed"
+      description: "Corrections marked confirmed; may be none"
+      protected: false
+    - stage_name: "stg_orders_open"
+      description: "Open orders; the run is pointless without any"
+      protected: false
+      must_have_rows: true
 
 recipe:
   - step_description: "Import the corrections sheet if present"
@@ -559,9 +575,21 @@ recipe:
     processor_type: "filter_data"
     source_stage: "stg_lookup_corrections_raw"
     pandas_expression: '`Confirmed`.astype("string").str.lower() == "yes"'
-    # OPT - pass_through (default) | error
-    empty_input_policy: "pass_through"
     save_to_stage: "stg_lookup_corrections_confirmed"
+
+  - step_description: "Import the orders"
+    processor_type: "import_file"
+    input_file: "{{input_dir}}/orders.xlsx"
+    save_to_stage: "stg_orders_imported"
+
+  - step_description: "Keep open orders"
+    processor_type: "filter_data"
+    source_stage: "stg_orders_imported"
+    filters:
+      - column: "Status"
+        condition: "equals"
+        value: "Open"
+    save_to_stage: "stg_orders_open"
 ```
 
 ### typed variable thresholds

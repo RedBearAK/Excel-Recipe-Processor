@@ -10,7 +10,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `files`: list of str; REQUIRED - xlsx paths to sever; never modified
 - `output_dir`: str - Directory for the new files; default beside each source
 - `output_suffix`: str; default "_severed" - Appended to the stem before the timestamp

@@ -93,7 +93,29 @@ A key whose value selects which sibling keys are legal is a variant:
 - `on_*` policies take values from one set: `error`, `warn`, `skip`, plus
   a processor's own specific actions (`create_empty`, `replace`, `halt`).
 
-## 4. Ship it with
+## 4. A table with no rows
+
+A transform receives whatever rows its source stage has, none included, and
+returns the columns it would have returned - with no rows. It never refuses
+an input for being empty and never grows a key to choose (the last such key,
+`filter_data`'s `empty_input_policy`, was removed 2026-12-03). Whether an
+empty table is acceptable is the recipe's statement, made on the stage:
+`must_have_rows: true` in `settings.stages`, enforced by
+`StageManager.save_stage` at the step that produced it.
+
+- `self.validate_data_not_empty(data)` refuses `None` and a frame with no
+  COLUMNS. A frame with columns and no rows passes it; the name is historical.
+- Most pandas code already does the right thing on zero rows. Where it does
+  not (a calculation that reads the first row, a `groupby().transform`), return
+  early with the output columns added, empty.
+- If the output columns are named from the DATA (a pivot), there are none to
+  make: return the columns that are known and log a warning that says so.
+- Log an empty input at info, not warning. `execute_stage_to_stage` already
+  logs the one line that matters - the step where rows became none.
+- `tests/test_empty_table_transforms.py` runs every transform on three rows
+  and on none and compares the columns; add the new processor to it.
+
+## 5. Ship it with
 
 - `get_minimal_config()` that validates against the schema (the tests instantiate it).
 - `_examples/<name>_examples.yaml` whose every step validates

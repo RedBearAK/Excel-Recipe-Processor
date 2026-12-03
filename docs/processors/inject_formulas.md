@@ -18,7 +18,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `mode`: str; default "live"; one of live, text, awaken - live: formulas calculate; text: same cells, inert formula text; awaken: make existing formula text live
 - `target_file`: str; REQUIRED
 - `sheets_to_receive_formulas`: list_of_mappings

@@ -25,9 +25,9 @@ def demo_capabilities():
         lookup_config = {
             'processor_type': 'lookup_data',
             'step_description': 'Test lookup',
-            'lookup_source': {},
-            'lookup_key': 'key',
-            'source_key': 'key',
+            'lookup_stage': 'stg_demo_lookup',
+            'match_col_in_main_data': 'key',
+            'match_col_in_lookup_data': 'key',
             'lookup_columns': ['col']
         }
         lookup_processor = registry.create_processor(lookup_config)
@@ -38,7 +38,7 @@ def demo_capabilities():
             print(f"   Description: {capabilities['description']}")
             print(f"   Join Types: {capabilities['join_types']}")
             print(f"   Data Sources: {capabilities['data_sources']}")
-            print(f"   Features: {len(capabilities['lookup_features'])} features")
+            print(f"   Features: {len(capabilities['key_features'])} features")
             print()
     except Exception as e:
         print(f"❌ Error getting lookup capabilities: {e}")
@@ -48,7 +48,8 @@ def demo_capabilities():
         sort_config = {
             'processor_type': 'sort_data',
             'step_description': 'Test sort',
-            'columns': ['test']
+            'columns': ['test'],
+            'sort_type': 'ascending'
         }
         sort_processor = registry.create_processor(sort_config)
         

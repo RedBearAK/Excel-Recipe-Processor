@@ -245,6 +245,11 @@ family contributes the step keys it needs and decides how columns may be named:
 - `case_sensitive: false` by default, everywhere.
 - Stage graph is strict: a stage read before it is written, written twice
   without `confirm_stage_replacement`, or declared but never used, is an error.
+- A table with no rows is an ordinary value: every transform accepts one and
+  hands on an empty table with the columns it would have produced. A stage
+  that must not be empty says `must_have_rows: true` in `settings.stages`,
+  and the run halts at the step that produced it empty. No step has a key
+  for this (`filter_data`'s `empty_input_policy` was removed 2026-12-03).
 
 ## 🏗️ **Recipe Structure**
 
@@ -256,6 +261,8 @@ settings:
     - stage_name: "stg_raw"
       description: "Imported rows"
       protected: false
+      # optional: halt at the step that writes this stage with no rows
+      must_have_rows: true
 
 recipe:
   - step_description: "Human readable step description"

@@ -2,7 +2,11 @@
 
 **Family:** `export`
 
-Export stages to Excel or CSV multi-sheet workbooks, backing up replaced files
+Export stages to Excel, CSV, TSV or Parquet, backing up replaced files
+
+## Notes
+
+- **empty stage**: empty_stage_policy: write (default) | skip (no file when there are no rows) | error
 
 ## Keys
 
@@ -10,7 +14,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `output_file`: str; REQUIRED - Output path; a template with variable substitution. Put a run stamp in the name - {{hour}}{{minute}}{{second}} at least, {{timestamp}} when the name carries no date - so each run writes a NEW file: Excel holds an open workbook, and a same-named rewrite is not what the open window shows
 - `sheet_name`: str; default "Data"
@@ -18,11 +22,18 @@ Generated from the declared schema; keys not listed are refused at recipe load.
   - `sheet_name`: str; REQUIRED
   - `data_source`: stage_in; REQUIRED
 - `template_file`: str
-- `format`: str; one of xlsx, csv, tsv
+- `format`: str; one of xlsx, csv, tsv, parquet
+- `parquet_types`: str; default "preserve"; one of preserve, text - Parquet only: write the stage's column types (default) or cast every column to text first
+- `fit_columns`: bool; default false - xlsx: set column widths from the data as it is written - exact, every row measured, vectorized - so a format_excel auto_fit afterwards has nothing to walk (290 s on 728,631 rows)
+- `fit_min_width`: number; default 8 - fit_columns lower bound (format_excel: min_column_width)
+- `fit_max_width`: number; default 100 - fit_columns upper bound (format_excel: max_column_width)
+- `fit_for_auto_filter`: bool; default false - fit_columns: add the 3 extra a format_excel auto_filter would add for the dropdown arrows
+- `fit_header_bold`: bool; default true - fit_columns: measure the header at x1.2 as a bold header renders (what format_excel does)
 - `encoding`: str; default "utf-8"
 - `separator`: str; default ","
 - `create_backup`: bool; default true
 - `delete_backups_beyond`: int
+- `empty_stage_policy`: str; default "write"; one of write, skip, error - What to do when source_stage has no rows: 'write' the file anyway (default, headers only); 'skip' - write nothing, so the file's PRESENCE is the signal (an exceptions report that exists only when there are exceptions); 'error' - stop the recipe, for an export that must never be empty
 
 ## Examples
 
@@ -298,6 +309,31 @@ recipe:
     # OPT - Keep this many newest backups, delete older ones
     # (default: 2; 0 means make no backup at all)
     delete_backups_beyond: 2
+```
+
+### empty stage
+
+An exceptions report that exists only when there are exceptions
+
+```yaml
+# By default an export of a stage with no rows still writes the file,
+# headers only. For a report of things that went wrong that is noise:
+# a file appears on every run and has to be opened to learn it is
+# empty. empty_stage_policy: "skip" writes nothing when there are no
+# rows, so the file's PRESENCE is the signal - the same idea as
+# deduplicate_data's conflicts_file. No backup is made and an existing
+# file of that name is left alone.
+#
+# "error" is the opposite guard: an export that must never be empty
+# stops the recipe instead of writing a hollow file.
+
+recipe:
+  - step_description: "Report the van numbers that were corrected, if any were"
+    processor_type: "export_file"
+    source_stage: "stg_vms_van_seq_corrections_applied"
+    output_file: "{{output_dir}}/{{output_basename}}_van_seq_corrected.xlsx"
+    # OPT - write (default) | skip | error
+    empty_stage_policy: "skip"
 ```
 
 ## Parameter notes

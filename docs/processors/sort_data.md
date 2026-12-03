@@ -10,7 +10,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -19,6 +19,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 - `custom_orders`: open_mapping - column -> ordered value list, for sort_type custom
 - `case_sensitive`: bool; default false - Excel default: case-insensitive
 - `na_position`: str; default "last"; one of first, last
+- `empty_input_policy`: str; default "error"; one of error, pass_through - An input stage with no rows: 'error' stops the recipe (default - an empty main table is usually a failed import upstream); 'pass_through' hands the empty frame on, columns intact - for a stage that is legitimately empty on some runs, such as a report of exceptions when there are none
 
 ## Examples
 

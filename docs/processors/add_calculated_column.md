@@ -6,6 +6,7 @@ Add new columns with calculated values based on existing data
 
 ## Notes
 
+- **next workday**: calculation: {date_column, holidays_stage, holidays_column, weekmask}; Excel's WORKDAY(date - 1, 1, holidays): the first working day on or after each date, blank stays blank; the holidays are a column of another stage
 - **spill columns**: Extra columns a calculation fills beside new_column, in order; only for expression and first_match; the result width must match
 - **first match**: calculation: {pandas_rules: [{when, then: [one slot per column]}], pandas_default: [one slot per column]}; first true 'when' wins the row; "" is the typed blank
 
@@ -15,14 +16,16 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
 - `new_column`: str; REQUIRED - The calculated column
 - `spill_columns`: list of str - Further columns the same calculation fills, in order
-- `calculation_type`: str; default "expression"; one of expression, first_match, concat, conditional, math, date, text, constant, row_number
+- `calculation_type`: str; default "expression"; one of expression, first_match, concat, conditional, math, date, next_workday, text, constant, row_number
 - `overwrite`: bool; default false
+- `skip_if_present`: bool; default false - When new_column already exists, leave it as it is and do nothing: the step only CREATES the column when it is absent. For a column a source system added mid-season, so older exports get a blank one and newer exports keep their real one. Cannot be combined with overwrite
+- `empty_input_policy`: str; default "error"; one of error, pass_through - An input stage with no rows: 'error' stops the recipe (default - an empty main table is usually a failed import upstream); 'pass_through' hands the empty frame on with new_column and any spill_columns added, empty, so later steps that address them by name still work - for a stage that is legitimately empty on some runs, such as a report of exceptions when there are none
 - when `calculation_type` = `expression`:
   - `calculation`: mapping; REQUIRED
     - `pandas_formula`: str - pandas text with {{col:Name}} references
@@ -56,6 +59,12 @@ Generated from the declared schema; keys not listed are refused at recipe load.
     - `operation`: str; REQUIRED; one of days_between
     - `start_date_column`: str; REQUIRED
     - `end_date_column`: str; REQUIRED
+- when `calculation_type` = `next_workday`:
+  - `calculation`: mapping; REQUIRED
+    - `date_column`: str; REQUIRED - Dates to move onto a working day; blank stays blank
+    - `holidays_stage`: stage_in - Stage holding the holiday dates (with holidays_column)
+    - `holidays_column`: str - Column of holidays_stage holding one date per row
+    - `weekmask`: str; default "1111100" - Seven 0/1 flags Monday to Sunday; 1 = working day
 - when `calculation_type` = `text`:
   - `calculation`: mapping; REQUIRED
     - `operation`: str; REQUIRED; one of length, upper, lower, extract_numbers, substring
@@ -403,6 +412,78 @@ recipe:
       pandas_default: ["", "'Unknown-Kind'"]
 ```
 
+### skip if present
+
+A column the source system added mid-season: blank when absent, untouched when present
+
+```yaml
+# The online database gained 'Due Date Indicator' on 2026-10-06. Every
+# export from that day carries it; none before it does. Later steps
+# address the column by name, so it has to EXIST either way - but it
+# must never be overwritten where the export supplied it. overwrite
+# would do exactly that; skip_if_present does the opposite: create the
+# blank column only when it is missing.
+
+recipe:
+  - step_description: "Ensure Due Date Indicator exists (older downloads lack it)"
+    processor_type: "add_calculated_column"
+    source_stage: "stg_vms_cleaned"
+    new_column: "Due Date Indicator"
+    # OPT - an existing column is left as it is (default: false)
+    skip_if_present: true
+    calculation_type: "expression"
+    calculation:
+      pandas_formula: '""'
+    save_to_stage: "stg_vms_ddi_column_present"
+```
+
+### next workday
+
+Each date moved onto the first working day on or after it, honoring a holiday table held in another stage
+
+```yaml
+# Excel's WORKDAY(date - 1, 1, holidays), statically: a date already
+# on a working day stays, a weekend or holiday rolls FORWARD to the
+# next working day, a blank stays blank. The holiday list is a column
+# of ANOTHER stage - a whole-column parameter rather than a row-wise
+# join, which pandas_formula cannot express (it sees only the source
+# stage's columns). holidays_stage is a declared stage read, so the
+# stage graph and auto-free account for it like any other.
+#
+# weekmask is seven 0/1 flags Monday to Sunday; the default is the
+# Monday-to-Friday week. Omit holidays_stage and holidays_column
+# together for weekends-only.
+
+settings:
+  description: "Due dates nudged onto business days"
+  stages:
+    - stage_name: "stg_holidays"
+      description: "One holiday date per row"
+      protected: false
+    - stage_name: "stg_invoices_projected"
+      description: "Invoices with a projected due date"
+      protected: false
+    - stage_name: "stg_invoices_due"
+      description: "Invoices with the due date on a business day"
+      protected: false
+
+recipe:
+  - step_description: "Move each projected due date onto the next business day"
+    processor_type: "add_calculated_column"
+    source_stage: "stg_invoices_projected"
+    save_to_stage: "stg_invoices_due"
+    new_column: "Due Date"
+    calculation_type: "next_workday"
+    calculation:
+      # REQ - Column of dates to move; blank in, blank out
+      date_column: "Proj Due Date"
+      # OPT - Stage and column holding the holiday dates (both or neither)
+      holidays_stage: "stg_holidays"
+      holidays_column: "Date"
+      # OPT - Working days Monday to Sunday (default Monday to Friday)
+      weekmask: "1111100"
+```
+
 ### row number
 
 Number rows 1..N as a sort anchor for order-dependent sheets
@@ -438,10 +519,14 @@ recipe:
 
 ## Parameter notes
 
+- `skip_if_present` (default `False`): When new_column already exists, do nothing and pass the data on unchanged; the calculation runs only when the column is absent. Cannot be combined with overwrite.
+
 - `formula_components`: Robust list-based formula specification that handles any column names
 - `spill_columns`: Further columns the same calculation fills beside new_column, in order. Only expression and first_match may spill. The result's width must equal 1 + len(spill_columns) and every column must be one value per row; otherwise the step halts.
 
 - `first_match`: First true 'when' wins the row and every declared column takes the slot from that rule's 'then'. A slot is pandas text: an expression, a quoted literal or number, or "" for the typed blank. Rule shape and column references are validated before evaluation; per-rule hit counts are logged.
+
+- `next_workday`: The first working day on or after each date - Excel's WORKDAY(date - 1, 1, holidays). Working days are the weekmask minus the dates in the holiday column of holidays_stage, read whole. Blank dates stay blank; a non-blank non-date in either column, a missing stage or column, or a malformed weekmask halts the step. The log reports how many rows moved and how many holidays were honored.
 
 - `pandas_formula`: Legacy string-based formula (limited column name support)
 

@@ -35,6 +35,11 @@ class SortDataProcessor(TransformBaseProcessor):
             Key('custom_orders', 'open_mapping', description='column -> ordered value list, for sort_type custom'),
             Key('case_sensitive', 'bool', default=False, description='Excel default: case-insensitive'),
             Key('na_position', 'str', default='last', choices=['first', 'last']),
+            Key('empty_input_policy', 'str', default='error', choices=['error', 'pass_through'],
+                description="An input stage with no rows: 'error' stops the recipe (default - an empty main "
+                            "table is usually a failed import upstream); 'pass_through' hands the empty frame "
+                            "on, columns intact - for a stage that is legitimately empty on some runs, such "
+                            "as a report of exceptions when there are none"),
         ])
 
     @classmethod
@@ -64,6 +69,19 @@ class SortDataProcessor(TransformBaseProcessor):
         if not isinstance(data, pd.DataFrame):
             raise StepProcessorError(f"Sort data step '{self.step_name}' requires a pandas DataFrame")
         
+        # OPT empty_input_policy (2026-12-03): see add_calculated_column;
+        # nothing to sort is not a failure for a stage allowed to be empty.
+        empty_input_policy = self.get_config_value('empty_input_policy', 'error')
+        if empty_input_policy not in ('error', 'pass_through'):
+            raise StepProcessorError(
+                f"Sort data step '{self.step_name}': invalid empty_input_policy "
+                f"'{empty_input_policy}'. Supported: error (default), pass_through"
+            )
+        if len(data) == 0 and len(data.columns) > 0 and empty_input_policy == 'pass_through':
+            logger.info(f"'{self.step_name}': input has 0 rows; nothing to sort, passing the empty frame through")
+            self.log_step_complete("0 rows in, 0 rows out")
+            return data.copy()
+
         self.validate_data_not_empty(data)
         
         # Validate required configuration

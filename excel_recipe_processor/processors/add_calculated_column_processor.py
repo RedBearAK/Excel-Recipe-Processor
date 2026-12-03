@@ -135,6 +135,12 @@ class AddCalculatedColumnProcessor(TransformBaseProcessor):
                             'only CREATES the column when it is absent. For a column a source system added '
                             'mid-season, so older exports get a blank one and newer exports keep their real one. '
                             'Cannot be combined with overwrite'),
+            Key('empty_input_policy', 'str', default='error', choices=['error', 'pass_through'],
+                description="An input stage with no rows: 'error' stops the recipe (default - an empty main "
+                            "table is usually a failed import upstream); 'pass_through' hands the empty frame "
+                            "on with new_column and any spill_columns added, empty, so later steps that "
+                            "address them by name still work - for a stage that is legitimately empty on "
+                            "some runs, such as a report of exceptions when there are none"),
         ], variants={'calculation_type': {
             kind: Schema([Key('calculation', 'mapping', required=True, schema=shape)])
             for kind, shape in calculation_by_type.items()
@@ -172,6 +178,33 @@ class AddCalculatedColumnProcessor(TransformBaseProcessor):
         if not isinstance(data, pd.DataFrame):
             raise StepProcessorError(f"Add calculated column step '{self.step_name}' requires a pandas DataFrame")
         
+        # OPT empty_input_policy (2026-12-03): a stage that is legitimately
+        # empty on some runs - the overlap of two downloads that share no
+        # vans (vms_merge_downloads.yaml, two ship-date years) - used to stop
+        # the recipe here. pass_through returns the empty frame with the
+        # column(s) this step would have made, so the shape later steps
+        # expect is the shape they get. Nothing is calculated: there are no
+        # rows to calculate on. A frame with no COLUMNS is still an error.
+        empty_input_policy = self.get_config_value('empty_input_policy', 'error')
+        if empty_input_policy not in ('error', 'pass_through'):
+            raise StepProcessorError(
+                f"Step '{self.step_name}': invalid empty_input_policy "
+                f"'{empty_input_policy}'. Supported: error (default), pass_through"
+            )
+        if len(data) == 0 and len(data.columns) > 0 and empty_input_policy == 'pass_through':
+            self.validate_required_fields(['new_column', 'calculation'])
+            result = data.copy()
+            made = []
+            wanted = [self.get_config_value('new_column')] + list(self.get_config_value('spill_columns', None) or [])
+            for column_name in wanted:
+                if column_name not in result.columns:
+                    result[column_name] = pd.Series(dtype='object')
+                    made.append(column_name)
+            logger.info(f"'{self.step_name}': input has 0 rows; nothing to calculate, "
+                        f"passing the empty frame through with {made} added")
+            self.log_step_complete("0 rows in, 0 rows out")
+            return result
+
         self.validate_data_not_empty(data)
         
         # Validate required configuration

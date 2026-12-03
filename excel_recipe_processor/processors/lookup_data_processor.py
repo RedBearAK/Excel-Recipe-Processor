@@ -74,8 +74,9 @@ class LookupDataProcessor(TransformBaseProcessor):
         if not isinstance(data, pd.DataFrame):
             raise StepProcessorError(f"Lookup step '{self.step_name}' requires a pandas DataFrame")
         
-        if len(data) == 0:
-            raise StepProcessorError(f"Lookup step '{self.step_name}' received empty DataFrame")
+        # A main table with no rows gets the lookup columns and no rows
+        # (2026-12-03); a main table with no COLUMNS is still refused.
+        self.validate_data_not_empty(data)
         
         # Get configuration
         lookup_stage = self.get_config_value('lookup_stage')

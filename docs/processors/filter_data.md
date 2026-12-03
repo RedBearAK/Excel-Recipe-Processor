@@ -10,7 +10,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
 
 - `step_description`: str - Human-readable step name; apostrophe-free by house style
 - `processor_type`: str; REQUIRED - Registered processor name
-- `on_error`: str; one of halt, skip, continue - Per-step override of the recipe error policy
+- `on_error`: str; one of halt, continue, log_and_continue, skip_remaining - Per-step override of settings.on_error; same vocabulary (ErrorAction)
 - `source_stage`: stage_in; REQUIRED - Stage to read
 - `save_to_stage`: stage_out; REQUIRED - Stage to write
 - `confirm_stage_replacement`: bool; default false - Required true to overwrite an existing stage
@@ -26,6 +26,7 @@ Generated from the declared schema; keys not listed are refused at recipe load.
   - `stage_key_column`: str
   - `stage_value_column`: str
 - `pandas_expression`: str - pandas query text; alternative to filters
+- `empty_input_policy`: str; default "pass_through"; one of error, pass_through - An input stage with no rows: 'pass_through' (default since 2026-12-03, as in every transform) hands the empty frame on, columns intact; 'error' stops the recipe at this step. Kept for recipes that already say it - the general way to require rows is must_have_rows: true on the stage declaration
 - at least one of: `filters`, `pandas_expression`
 
 ## Examples
@@ -528,6 +529,39 @@ recipe:
     # For OR logic or complex conditions, use pandas expressions
     pandas_expression: '(Status == "Active" & Amount > 1000) | (Status == "Pending" & Priority == "High")'
     save_to_stage: "stg_complex_filtered"
+```
+
+### empty input policy
+
+Require rows at one filter; everywhere else an empty input passes through
+
+```yaml
+# Since 2026-12-03 every transform accepts a table with no rows and
+# hands on an empty one, columns intact: a hand sheet that has not been
+# created on this machine (import_file on_missing_file: create_empty)
+# simply has nothing to filter, and the joins after it still work. No
+# key is needed for that.
+#
+# To REQUIRE rows, say so where it matters. The general way is on the
+# stage - settings.stages: must_have_rows: true - which refuses an
+# empty table at the step that produced it. empty_input_policy: "error"
+# is this processor's own, older way to refuse one at this step.
+
+recipe:
+  - step_description: "Import the corrections sheet if present"
+    processor_type: "import_file"
+    input_file: "{{lookup_dir}}/van_seq_corrections.xlsx"
+    on_missing_file: "create_empty"
+    create_empty_columns: ["Old Van Seq #", "New Van Seq #", "Kind", "Confirmed"]
+    save_to_stage: "stg_lookup_corrections_raw"
+
+  - step_description: "Keep confirmed corrections"
+    processor_type: "filter_data"
+    source_stage: "stg_lookup_corrections_raw"
+    pandas_expression: '`Confirmed`.astype("string").str.lower() == "yes"'
+    # OPT - pass_through (default) | error
+    empty_input_policy: "pass_through"
+    save_to_stage: "stg_lookup_corrections_confirmed"
 ```
 
 ### typed variable thresholds

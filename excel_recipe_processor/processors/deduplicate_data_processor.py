@@ -118,7 +118,7 @@ class DeduplicateDataProcessor(TransformBaseProcessor):
 
         # Empty in, empty out: a dedupe of nothing is nothing, not an error
         if data.empty:
-            logger.warning(f"⚠️  '{self.step_name}': input is empty; nothing to deduplicate")
+            logger.info(f"'{self.step_name}': input has 0 rows; nothing to deduplicate")
             self._emit_conflicts(data.head(0))
             self.log_step_complete("0 rows in, 0 rows out")
             return data.copy()

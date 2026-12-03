@@ -97,6 +97,17 @@ class RowsToColumnsProcessor(TransformBaseProcessor):
 
         id_columns = self._resolve_id_columns(all_columns, labels_from, values_from)
 
+        # ZERO ROWS (2026-12-03): the new columns are named from the values
+        # in labels_from, and there are none, so the result is the id
+        # columns and no rows - see pivot_table for the same reasoning.
+        if len(data) == 0:
+            logger.warning(
+                f"⚠️  '{self.step_name}': input has 0 rows; the new columns come from the values "
+                f"of '{labels_from}', so the result has only the id column(s) {list(id_columns)} and no rows"
+            )
+            self.log_step_complete("0 rows in, 0 rows out")
+            return data[list(id_columns)].copy()
+
         labels = data[labels_from]
         blank_mask = labels.isna() | (labels.astype(str).str.strip() == '')
         if blank_mask.any():

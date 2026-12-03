@@ -99,7 +99,15 @@ class SliceDataProcessor(TransformBaseProcessor):
         
         # Handle header promotion if requested
         slice_result_contains_headers = self.get_config_value('slice_result_contains_headers', False)
-        if slice_result_contains_headers:
+        if slice_result_contains_headers and len(result) == 0:
+            # No first row to promote (2026-12-03): the frame keeps the
+            # headers it came with, and the log says the promotion did not
+            # happen, because the columns a later step expects may differ.
+            logger.warning(
+                f"⚠️  '{self.step_name}': slice_result_contains_headers asked for the first row "
+                f"as headers, but the slice has 0 rows; the incoming headers are kept"
+            )
+        elif slice_result_contains_headers:
             result = self._promote_first_row_to_headers(result)
         
         rows_before = len(data)
@@ -137,6 +145,13 @@ class SliceDataProcessor(TransformBaseProcessor):
         start_idx = start_row - 1
         end_idx = None if end_row is None else end_row  # end_row is inclusive in user terms
         
+        # A range of rows taken from no rows is no rows (2026-12-03). A
+        # start beyond the end of data that HAS rows is still refused: that
+        # is a recipe pointing at the wrong place, not an empty input.
+        if len(df) == 0:
+            logger.info(f"'{self.step_name}': input has 0 rows; a row range of nothing is nothing")
+            return df.copy()
+
         # Validate bounds
         if start_idx >= len(df):
             raise StepProcessorError(f"start_row {start_row} exceeds data length ({len(df)} rows)")

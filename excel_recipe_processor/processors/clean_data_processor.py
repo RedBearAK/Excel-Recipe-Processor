@@ -89,7 +89,7 @@ class CleanDataProcessor(TransformBaseProcessor):
         # here would turn that into "no output file at all" - the same trade
         # aggregate_data already refuses to make.
         if hasattr(data, 'empty') and data.empty:
-            logger.warning(f"⚠️  '{self.step_name}': input is empty; nothing to clean")
+            logger.info(f"'{self.step_name}': input has 0 rows; nothing to clean")
             self.log_step_complete("0 rows in, 0 rows out")
             return data.copy()
         self.validate_data_not_empty(data)

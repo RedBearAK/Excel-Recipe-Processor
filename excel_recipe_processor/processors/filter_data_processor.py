@@ -51,11 +51,11 @@ class FilterDataProcessor(TransformBaseProcessor):
         return Schema([
             Key('filters', 'list_of_mappings', schema=rule),
             Key('pandas_expression', 'str', description='pandas query text; alternative to filters'),
-            Key('empty_input_policy', 'str', default='error', choices=['error', 'pass_through'],
-                description="An input stage with no rows: 'error' stops the recipe (default - an empty main "
-                            "table is usually a failed import upstream); 'pass_through' hands the empty frame "
-                            "on, columns intact, for an OPTIONAL input such as a lookup sheet that may not "
-                            "exist yet (import_file on_missing_file: create_empty)"),
+            Key('empty_input_policy', 'str', default='pass_through', choices=['error', 'pass_through'],
+                description="An input stage with no rows: 'pass_through' (default since 2026-12-03, as in "
+                            "every transform) hands the empty frame on, columns intact; 'error' stops the "
+                            "recipe at this step. Kept for recipes that already say it - the general way to "
+                            "require rows is must_have_rows: true on the stage declaration"),
         ], at_least_one=[['filters', 'pandas_expression']])
 
     @classmethod
@@ -96,13 +96,19 @@ class FilterDataProcessor(TransformBaseProcessor):
         # halt the whole run. The default stays 'error', because an empty
         # MAIN table almost always means something upstream failed and
         # should be heard.
-        empty_input_policy = self.get_config_value('empty_input_policy', 'error')
+        empty_input_policy = self.get_config_value('empty_input_policy', 'pass_through')
         if empty_input_policy not in ('error', 'pass_through'):
             raise StepProcessorError(
                 f"Filter step '{self.step_name}': invalid empty_input_policy "
-                f"'{empty_input_policy}'. Supported: error (default), pass_through"
+                f"'{empty_input_policy}'. Supported: pass_through (default), error"
             )
-        if len(data) == 0 and len(data.columns) > 0 and empty_input_policy == 'pass_through':
+        if len(data) == 0 and len(data.columns) > 0:
+            # 'error' is this step's own explicit refusal; the shared guard
+            # no longer stops a zero-row frame (2026-12-03)
+            if empty_input_policy == 'error':
+                raise StepProcessorError(
+                    f"Filter step '{self.step_name}' received empty DataFrame (empty_input_policy: error)"
+                )
             logger.info(f"'{self.step_name}': input has 0 rows; nothing to filter, passing the empty frame through")
             self.log_step_complete("0 rows in, 0 rows out")
             return data.copy()

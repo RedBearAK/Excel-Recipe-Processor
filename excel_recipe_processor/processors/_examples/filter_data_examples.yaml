@@ -617,15 +617,18 @@ common_use_cases:
   cross_validation: "Validate data against reference lists and historical data in other stages"
 
 empty_input_policy_example:
-  description: "Filter an optional lookup that may not exist yet"
+  description: "Require rows at one filter; everywhere else an empty input passes through"
   yaml: |
-    # filter_data stops the recipe when its input has no rows - usually the
-    # right call, because an empty main table means an import failed.
-    # An OPTIONAL input is different: a hand sheet that has not been created
-    # on this machine arrives as an empty stage with its declared columns
-    # (import_file on_missing_file: create_empty), and there is simply
-    # nothing to filter. empty_input_policy: "pass_through" hands the empty
-    # frame on with its columns intact so the joins after it still work.
+    # Since 2026-12-03 every transform accepts a table with no rows and
+    # hands on an empty one, columns intact: a hand sheet that has not been
+    # created on this machine (import_file on_missing_file: create_empty)
+    # simply has nothing to filter, and the joins after it still work. No
+    # key is needed for that.
+    #
+    # To REQUIRE rows, say so where it matters. The general way is on the
+    # stage - settings.stages: must_have_rows: true - which refuses an
+    # empty table at the step that produced it. empty_input_policy: "error"
+    # is this processor's own, older way to refuse one at this step.
 
     recipe:
       - step_description: "Import the corrections sheet if present"
@@ -639,16 +642,16 @@ empty_input_policy_example:
         processor_type: "filter_data"
         source_stage: "stg_lookup_corrections_raw"
         pandas_expression: '`Confirmed`.astype("string").str.lower() == "yes"'
-        # OPT - error (default) | pass_through
+        # OPT - pass_through (default) | error
         empty_input_policy: "pass_through"
         save_to_stage: "stg_lookup_corrections_confirmed"
 
 parameter_details_empty_input:
   empty_input_policy:
     required: false
-    default: "error"
-    options: ["error", "pass_through"]
-    description: "What to do when the input stage has no rows. pass_through returns the empty frame with its columns; a frame with no COLUMNS is still an error"
+    default: "pass_through"
+    options: ["pass_through", "error"]
+    description: "What to do when the input stage has no rows. pass_through (default since 2026-12-03) returns the empty frame with its columns; error stops the recipe at this step. A frame with no COLUMNS is always an error. To require rows in general, declare must_have_rows: true on the stage"
 
 parameter_details_update:
   pandas_expression:

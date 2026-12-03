@@ -2,6 +2,8 @@
 Test the CopyStageProcessor functionality.
 """
 
+import sys
+
 import pandas as pd
 
 from excel_recipe_processor.core.stage_manager import StageManager
@@ -269,7 +271,8 @@ def test_error_handling():
         #     print("✗ Empty DataFrame copy failed")
         #     return False
 
-        # Test empty DataFrame - should fail with validation error
+        # A frame with no COLUMNS is refused; a frame with columns and no
+        # rows is an empty table and copies like any other (2026-12-03)
         empty_df = pd.DataFrame()
         step_config = {
             'processor_type': 'copy_stage',
@@ -279,14 +282,21 @@ def test_error_handling():
         try:
             processor = CopyStageProcessor(step_config)
             processor.save_output_data(processor.execute(empty_df))
-            print("✗ Should have failed with empty DataFrame")
+            print("✗ Should have refused a DataFrame with no columns")
             return False
         except StepProcessorError as e:
-            if "empty DataFrame" in str(e):
-                print("✓ Empty DataFrame properly rejected")
+            if "no columns" in str(e):
+                print("✓ A DataFrame with no columns is refused")
             else:
                 print(f"✗ Unexpected error: {e}")
                 return False
+
+        zero_rows = pd.DataFrame({'A': pd.Series(dtype='object'), 'B': pd.Series(dtype='float64')})
+        copied = CopyStageProcessor({'processor_type': 'copy_stage', 'save_to_stage': 'Zero Rows Stage'}).execute(zero_rows)
+        if len(copied) != 0 or list(copied.columns) != ['A', 'B']:
+            print(f"✗ A table with no rows should copy as it is, got {copied.shape}")
+            return False
+        print("✓ A table with columns and no rows copies as an empty table")
 
         print("✓ Error handling worked correctly")
         return True
@@ -399,3 +409,7 @@ if __name__ == '__main__':
         'save_to_stage': 'test'
     })
     print(f"\nProcessor capabilities: {list(processor.get_capabilities().keys())}")
+
+    # A failed test must fail the module: this used to end 0 either way,
+    # so a runner going by exit codes never saw a failure here (2026-12-03)
+    sys.exit(0 if success else 1)

@@ -57,6 +57,8 @@ class StageManager:
     _max_stages: int        = 100               # Configurable limit
     _declared_stages: dict  = {}
     _protected_stages       = set()
+    # Stages declared must_have_rows: true (2026-12-03) - see save_stage
+    _must_have_rows_stages  = set()
     
     def __new__(cls):
         raise TypeError(f"{cls.__name__} is a static utility class. "
@@ -71,6 +73,7 @@ class StageManager:
         """Declare all stages from recipe settings."""
         cls._declared_stages.clear()
         cls._protected_stages.clear()
+        cls._must_have_rows_stages.clear()
         
         stages_list = recipe_config.get('settings', {}).get('stages', [])
         
@@ -80,6 +83,17 @@ class StageManager:
             
             if stage_config.get('protected', False):
                 cls._protected_stages.add(stage_name)
+
+            # OPT must_have_rows (2026-12-03): the one place a recipe says
+            # "this stage is never legitimately empty". true or false only -
+            # a quoted "false" would read as true and guard the wrong stage.
+            must_have_rows = stage_config.get('must_have_rows', False)
+            if not isinstance(must_have_rows, bool):
+                raise StageError(
+                    f"Stage '{stage_name}': must_have_rows must be true or false, got {must_have_rows!r}"
+                )
+            if must_have_rows:
+                cls._must_have_rows_stages.add(stage_name)
         
         logger.info(f"Declared {len(stages_list)} stages")
 
@@ -376,6 +390,20 @@ class StageManager:
                 # First creation of protected stage - allowed
                 logger.info(f"Creating protected stage '{stage_name}' (first save)")
         
+        # MUST HAVE ROWS (2026-12-03). Transforms no longer stop on an
+        # empty table (base_processor.validate_data_not_empty), so a stage
+        # that must never be empty says so in its declaration and is
+        # refused HERE, at the step that produced it - an import that read
+        # nothing, a filter that kept nothing - not at whichever step
+        # happens to read it next. Checked before anything is stored.
+        if stage_name in cls._must_have_rows_stages and hasattr(data, 'columns') and len(data) == 0:
+            producer = f" by step '{step_name}'" if step_name else ''
+            raise StageError(
+                f"Stage '{stage_name}' is declared must_have_rows and was produced{producer} "
+                f"with 0 rows ({len(data.columns)} column(s)). Either the input is wrong or "
+                f"missing, or this stage can legitimately be empty and the declaration should go."
+            )
+
         # Check if stage already exists (for non-protected stages).
         # confirm_replacement counts as consent here too: it is the key a
         # recipe step can actually set ('confirm_stage_replacement: true'),

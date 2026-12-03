@@ -85,6 +85,23 @@ class PivotTableProcessor(TransformBaseProcessor):
         
         # Validate configuration
         self._validate_pivot_config(data, index, columns, values, aggfunc)
+
+        # ZERO ROWS (2026-12-03). A pivot's value columns are named from the
+        # DATA - one per value found in the columns field - so with no rows
+        # there are none to make, and no honest way to invent them. The
+        # result is the index columns, typed as they came, and no rows; said
+        # as a warning because a later step that addresses a value column by
+        # name (a rename, a number format) will not find it. Returned here
+        # rather than left to pandas, whose answer for an empty pivot has
+        # changed between versions.
+        if len(data) == 0:
+            kept = [name for name in (index or []) if name in data.columns]
+            logger.warning(
+                f"⚠️  '{self.step_name}': input has 0 rows; a pivot's value columns come from the "
+                f"data, so the result has only the index column(s) {kept} and no rows"
+            )
+            self.log_step_complete("0 rows in, 0 rows out")
+            return data[kept].copy()
         
         try:
             # Create the pivot table

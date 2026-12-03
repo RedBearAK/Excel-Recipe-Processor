@@ -108,18 +108,38 @@ class AggregateDataProcessor(TransformBaseProcessor):
         # turn "this download has no matching rows yet" into "no output file at
         # all", which is the wrong trade. The empty frame keeps the declared
         # output columns so downstream sheets and ranges still line up.
-        if hasattr(data, 'empty') and data.empty:
+        if len(data) == 0 and len(data.columns) > 0:
             group_by = self.get_config_value('group_by', [])
             aggregations = self.get_config_value('aggregations', [])
-            out_cols = list(group_by) + [
-                a.get('output_name') or f"{a.get('column')}_{a.get('function')}"
-                for a in aggregations
-            ]
-            logger.warning(
-                f"⚠️  '{self.step_name}': input is empty; producing an empty "
-                f"summary with columns {out_cols}"
+            # Typed like a real summary (2026-12-03): the empty frame used
+            # to come back all-object, so a column that is float64 on every
+            # other run was text on the empty one. Group columns keep the
+            # input's type; a count is an integer, an average a float, and
+            # the rest (sum, min, max, first, last) take their source's type.
+            counting = ('count', 'nunique', 'size')
+            averaging = ('mean', 'median', 'std', 'var')
+            summary = {}
+            for column_name in group_by:
+                source_type = data[column_name].dtype if column_name in data.columns else 'object'
+                summary[column_name] = pd.Series(dtype=source_type)
+            for aggregation in aggregations:
+                source_column = aggregation.get('column')
+                function_name = aggregation.get('function')
+                output_name = aggregation.get('output_name') or f"{source_column}_{function_name}"
+                if function_name in counting:
+                    output_type = 'int64'
+                elif function_name in averaging:
+                    output_type = 'float64'
+                elif source_column in data.columns:
+                    output_type = data[source_column].dtype
+                else:
+                    output_type = 'object'
+                summary[output_name] = pd.Series(dtype=output_type)
+            logger.info(
+                f"'{self.step_name}': input has 0 rows; producing an empty "
+                f"summary with columns {list(summary)}"
             )
-            return pd.DataFrame(columns=out_cols)
+            return pd.DataFrame(summary)
         self.validate_data_not_empty(data)
         
         # Load aggregation configuration from various sources

@@ -4,6 +4,8 @@ Comprehensive tests for the refactored FilterDataProcessor with StageManager int
 Tests both existing functionality (regression) and new stage-based filtering capabilities.
 """
 
+import sys
+
 import pandas as pd
 
 from excel_recipe_processor.core.stage_manager import StageManager
@@ -468,19 +470,25 @@ def test_capabilities_include_stage_features():
 
 
 def test_empty_input_policy():
-    """An empty input stops the run by default and passes through on request."""
-    print("\nTesting empty_input_policy (error / pass_through)...")
+    """An empty input passes through by default (2026-12-03) and stops the run on request."""
+    print("\nTesting empty_input_policy (pass_through / error)...")
 
     empty = create_test_data().head(0)
     base = {'processor_type': 'filter_data', 'step_description': 'Empty input policy',
             'filters': [{'column': 'Department', 'condition': 'equals', 'value': 'Grocery'}]}
 
+    defaulted = FilterDataProcessor(dict(base)).execute(empty)
+    if len(defaulted) != 0 or list(defaulted.columns) != list(empty.columns):
+        print(f"✗ the default should pass the empty frame through, got {defaulted.shape}")
+        return False
+    print("✓ default: an empty input passes through, columns intact")
+
     try:
-        FilterDataProcessor(dict(base)).execute(empty)
-        print("✗ default policy should still stop on an empty input")
+        FilterDataProcessor(dict(base, empty_input_policy='error')).execute(empty)
+        print("✗ empty_input_policy 'error' should stop on an empty input")
         return False
     except StepProcessorError:
-        print("✓ default 'error': an empty input still stops the run")
+        print("✓ 'error': an empty input stops the run at this step")
 
     result = FilterDataProcessor(dict(base, empty_input_policy='pass_through')).execute(empty)
     if len(result) != 0 or list(result.columns) != list(empty.columns):
@@ -791,3 +799,6 @@ if __name__ == '__main__':
     print(f"Stage-based conditions: {processor.get_stage_based_conditions()}")
     
     print("\nTo run with pytest: pytest test_filter_data_processor_refactored.py -v")
+
+    # A failed test must fail the module (2026-12-03): it ended 0 either way
+    sys.exit(0 if success else 1)

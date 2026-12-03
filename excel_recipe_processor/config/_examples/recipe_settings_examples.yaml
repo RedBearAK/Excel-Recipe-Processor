@@ -47,6 +47,43 @@ recommended_example:
           description: "Orders filtered for specific region"
           protected: false
 
+must_have_rows_example:
+  description: "Say which stages must never be empty; every other stage may be"
+  yaml: |
+    # EMPTY IS A VALUE, NOT A FAILURE (2026-12-03). A transform given a
+    # table with no rows returns a table with no rows and the run carries
+    # on: an optional branch with nothing in it (a conflict report when
+    # there are no conflicts, a lookup sheet nobody has filled in) is a
+    # result, and its files are written empty or skipped as the export
+    # step says.
+    #
+    # What must NOT be empty is stated once, on the stage. A stage declared
+    # must_have_rows: true is refused the moment a step produces it with no
+    # rows - at the import that read nothing or the filter that kept
+    # nothing, naming the stage and the step - instead of 100 steps later
+    # as an empty workbook. Declare it on the main table and on anything
+    # whose emptiness would make a missing report look like good news.
+    #
+    # Each step that receives rows and returns none also logs one line
+    # (marked with the empty-set sign), so the place rows disappeared is
+    # in the log either way.
+
+    settings:
+      description: "Main table must have rows; the exceptions branch may be empty"
+
+      stages:
+        - stage_name: "stg_orders_imported"
+          description: "Orders as imported - an empty import is a failed download"
+          protected: false
+          must_have_rows: true
+        - stage_name: "stg_orders_current_year"
+          description: "This year's orders - the filter keeping none means a wrong year"
+          protected: false
+          must_have_rows: true
+        - stage_name: "stg_orders_missing_price"
+          description: "Orders with no price; usually empty, and that is the good case"
+          protected: false
+
 yaml_anchors_example:
   description: "Define a block once with a YAML anchor and reuse it in several steps"
   yaml: |

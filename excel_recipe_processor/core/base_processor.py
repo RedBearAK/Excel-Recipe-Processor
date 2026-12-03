@@ -250,20 +250,42 @@ class BaseStepProcessor(ABC):
     
     def validate_data_not_empty(self, data: Any) -> None:
         """
-        Validate that input data is not None or empty.
-        
-        Args:
-            data: Data to validate
-            
+        Refuse input that is not a table at all: None, or a frame with no
+        COLUMNS. A frame with columns and no ROWS is accepted.
+
+        EMPTY IS A VALUE, NOT A FAILURE (2026-12-03, designed with Kris).
+        Until this date a zero-row frame stopped the recipe here, in about
+        a dozen processors, while three others warned and five never
+        checked - and a recipe with an optional branch (a conflict report
+        when two downloads share no vans) died the first time the branch
+        had nothing in it. A transform now does its work on whatever rows
+        it is given, none included, and returns the columns it would have
+        returned. Whether a stage is ALLOWED to be empty is a separate
+        statement, made where it matters and nowhere else:
+
+            settings.stages:  must_have_rows: true     (StageManager.save_stage)
+            export_file:      empty_stage_policy: error
+            verify_stage_data rules
+
+        and execute_stage_to_stage warns at the step where rows first
+        become none, so the cause is in the log. The name is kept because
+        seventeen processors call it; what it guards against is narrower.
+
         Raises:
-            StepProcessorError: If data is None or empty
+            StepProcessorError: If data is None or has no columns
         """
         if data is None:
             raise StepProcessorError(f"Step '{self.step_name}' received None data")
         
-        # Check for pandas DataFrame
-        if hasattr(data, 'empty') and data.empty:
-            raise StepProcessorError(f"Step '{self.step_name}' received empty DataFrame")
+        # A pandas DataFrame with no columns is not a table; with columns
+        # and no rows it is an empty one, and that is fine
+        if hasattr(data, 'columns') and hasattr(data, 'empty'):
+            if len(data.columns) == 0:
+                raise StepProcessorError(
+                    f"Step '{self.step_name}' received a DataFrame with no columns; "
+                    f"an empty table still has its columns, so this is a missing or failed input"
+                )
+            return
         
         # Check for lists
         if isinstance(data, list) and len(data) == 0:
@@ -339,6 +361,24 @@ class BaseStepProcessor(ABC):
         
         # Process
         result = self.execute(input_data)
+
+        # WHERE ROWS BECOME NONE (2026-12-03): transforms pass an empty
+        # table along, so the step that MADE it empty says so, once - the
+        # place to look when a later stage turns out empty. Empty in, empty
+        # out is the ordinary continuation and stays quiet.
+        #
+        # INFO, not a warning: a filter that keeps nothing is the DESIGNED
+        # result for every "usually empty" report (no conflicts, no future
+        # dates), and a warning that fires on the designed shape trains
+        # people to ignore warnings. A stage whose emptiness IS a problem
+        # is declared must_have_rows, and that halts.
+        if (getattr(self, 'writes_stage', True)
+                and hasattr(input_data, 'columns') and hasattr(result, 'columns')
+                and len(input_data) > 0 and len(result) == 0):
+            logger.info(
+                f"   ∅ '{self.step_name}': {len(input_data):,} row(s) in, 0 out - "
+                f"later steps reading this stage work on an empty table"
+            )
         
         # Save output - a CHECK (writes_stage = False) reads and writes nothing
         if getattr(self, 'writes_stage', True):
